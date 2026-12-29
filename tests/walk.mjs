@@ -153,7 +153,7 @@ async function firstDay(page){
         if(remaining<=0)throw Error('Blocked near '+JSON.stringify({x,z,f:world().floor,p:[player.x,player.z],path}))
       }
       key('keyup')
-      return {floor:world().floor,at:world().interaction()?.r.id}
+      return {floor:world().floor,at:world().interaction()?.r?.id??world().interaction()?.kind}
     }
   })
   const follow=point=>page.evaluate(point=>window.follow(point),point)
@@ -165,6 +165,41 @@ async function firstDay(page){
     await page.waitForFunction(()=>document.pointerLockElement?.id==='game')
   }
   const state=()=>page.evaluate(()=>window.worldForTest().registration.state)
+  const travel=async id=>{
+    await page.keyboard.press('m')
+    await page.locator('[data-spawn="'+id+'"]').click()
+    await page.waitForFunction(()=>document.pointerLockElement?.id==='game')
+  }
+  await travel(4)
+  const arch=await page.evaluate(()=>window.worldForTest().routeTo(window.worldForTest().goal))
+  assert.ok(arch.some(([x,z])=>x<2&&z>54),'Crosswalk route missed the arch')
+  assert.ok(!arch.some(([x,z])=>x>23&&z<45),'Route crosses diagonally to side gate')
+  await travel(1)
+  await follow('goal')
+  await travel(7)
+  const covered=await page.evaluate(()=>window.worldForTest().routeTo(window.worldForTest().goal))
+  assert.ok(covered.some(([x,z])=>x>21&&z<10),'Missing covered east corridor')
+  await follow('goal')
+  await travel(6)
+  const accept=async()=>{
+    await use()
+    await page.locator('#talkActions button').first().click()
+    await page.waitForFunction(()=>document.pointerLockElement?.id==='game')
+  }
+  await accept()
+  assert.equal((await follow('goal')).at,'cafe')
+  await accept()
+  assert.equal((await follow('goal')).at,'technician')
+  await accept()
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.tea),'finished')
+  await travel(5)
+  assert.equal((await follow([11,40.68])).at,'cafe')
+  await use()
+  await page.locator('#talkActions button').last().click()
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.balance),73500)
+  await page.locator('#talkActions button').click()
+  await travel(0)
+  console.log('Arch, side walkway, technician, tea trip and café wallet passed')
   assert.equal((await follow([0,-1])).floor,0)
   assert.equal((await follow('goal')).at,'REG')
   await use()
@@ -191,6 +226,7 @@ async function firstDay(page){
   await action('submit')
   assert.equal(await state(),'enrolled')
   await close()
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.balance),48500)
   console.log('Registration, finance, simulated payment, receipt and identity passed')
   await follow('goal')
   assert.equal((await follow([-4.7,2.36])).floor,1)
@@ -229,8 +265,44 @@ async function firstDay(page){
       await follow([x,-4.6])
     }
   }
+  await travel(1)
+  // Walk out in front of an approaching car, in both directions. A car
+  // that has already braked, by contrast, cannot trigger a lethal hit.
+  for(const dir of [1,-1]){
+    await page.evaluate(dir=>{
+      const {player,traffic,walk}=window.worldForTest()
+      const car=traffic.cars.find(c=>c.direction===dir&&c.z> -10&&c.z<44&&
+        !traffic.cars.some(a=>a.x===c.x&&(a.z-c.z)*dir>0&&(a.z-c.z)*dir<19))
+      if(!car)throw Error('No unobstructed car for impact test')
+      player.x=car.x;player.z=car.z+dir*3.1
+      car.velocity=10
+      const fps=dir===1?60:240
+      for(let i=0;i<fps/5&&document.getElementById('roadDeath').hidden;i++){
+        traffic.update(2+i/fps,1/fps,player)
+        walk(1/fps)
+      }
+      if(document.getElementById('roadDeath').hidden)throw Error('Impact missed: '+JSON.stringify({player,car,dir,floor:window.worldForTest().floor}))
+    },dir)
+    await page.locator('#roadDeath').waitFor({timeout:2500})
+    await page.waitForFunction(()=>!document.pointerLockElement,null,{timeout:2500})
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#roadDeath').isVisible())
+    if(dir===1)await page.keyboard.press('r')
+    else await page.locator('#respawn').click()
+    await page.waitForFunction(()=>document.pointerLockElement?.id==='game')
+    assert.ok(await page.evaluate(()=>window.worldForTest().player.x<27))
+    assert.equal(await state(),'enrolled')
+  }
+  assert.equal(await page.evaluate(()=>{
+    const {traffic}=window.worldForTest(),car=traffic.cars[0]
+    car.velocity=0
+    return traffic.impact(car)
+  }),false)
+  console.log('Traffic collision, death screen, safe respawn and quest retention passed')
   await page.reload()
   await page.locator('#loading[hidden]').waitFor({state:'attached'})
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.balance),48500)
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.tea),'finished')
   assert.equal(await state(),'enrolled')
   assert.equal(await page.evaluate(()=>window.worldForTest().visited.has('103')),true)
   await page.locator('#pause').click()

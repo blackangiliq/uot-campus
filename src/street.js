@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {gate} from './layout.js'
+import {gate,sideGate,playerRadius} from './layout.js'
 
 // The boulevard runs parallel to the campus fence. +Z traffic is on the college side.
 const ROAD_Y = -.12
@@ -291,6 +291,11 @@ function pavement(scene, b, solid) {
   plane(25.5,0,3,paverMap(3,LENGTH))
   plane(53,0,4,paverMap(4,LENGTH))
   plane(39,.03,1.7,paverMap(1.7,LENGTH))
+  // A painted crossing lines up with the arched gate, including a gap
+  // for a refuge on the median. Traffic may need room to stop.
+  for(const start of [27.12,40.02])for(let i=0;i<11;i++){
+    b.box(0xede7d2,start+.465+i*.974,ROAD_Y+.006,gate.z,.535,.01,3.42)
+  }
   const weather=seeded(47)
   for (let j=0;j<140;j++) {
     const z=START+j*2+1
@@ -313,7 +318,7 @@ function pavement(scene, b, solid) {
     }
   }
   for (let z=-77;z<90;z+=8.5) {
-    if(Math.abs(z-gate.z)<2.5) continue
+    if(Math.abs(z-gate.z)<2.5||Math.abs(z-sideGate.z)<1.7)continue
     const x=29.42
     b.box(0x3c3432,x,ROAD_Y+.03,z,.36,.06,.36)
     b.rod(0xce4820,[x,-.06,z],[x,.27,z],.135,.073,10)
@@ -344,6 +349,7 @@ function median(scene, b, solid, stone) {
   }
   for(let i=0;i<46;i++) {
     const z=-126+i*6
+    if(Math.abs(z-gate.z)<3.08)continue
     if (i%4===2) {
       b.rod(0x424247,[39,.02,z],[39,.8,z],.171,.115)
       b.rod(0x626160,[39,.75,z],[39,8.65,z],.105,.052)
@@ -524,7 +530,7 @@ function skyline(b) {
     }
     for(let i=0;i<8;i++){
       const h=6+Math.floor(rnd()*5)*3.2
-      b.box(0xb69e83,15,h/2,side*(69+i*11.5),17,h,11.4)
+      if(side<0||i>=2)b.box(0xb69e83,15,h/2,side*(69+i*11.5),17,h,11.4)
     }
   }
 }
@@ -829,7 +835,7 @@ function traffic(scene, solid, prepareMedian, partitions) {
     lanes.push({lane,max:Math.abs(speed)})
   }
   for(let z=-90;z<107;z+=6.5) {
-    if(rnd()<.27) continue
+    if(rnd()<.27||Math.abs(z-gate.z)<4.53)continue
     const x=49.36+rnd()*.42
     const car=place(x,z,Math.floor(rnd()*models.length),-1,0)
     parked.push(car)
@@ -888,7 +894,8 @@ function traffic(scene, solid, prepareMedian, partitions) {
   const matrix=new THREE.Matrix4()
   function update(_time,dt,player) {
     const step=Math.min(dt,.1)
-    // Drivers yield to pedestrians and to the next vehicle in their own lane.
+    // Limit braking for pedestrians to a plausible rate. Walking out just
+    // ahead of a moving vehicle may leave the driver too little time.
     for(const {lane,max} of lanes) {
       for(let i=0;i<lane.length;i++) {
         const car=lane[i]
@@ -896,11 +903,16 @@ function traffic(scene, solid, prepareMedian, partitions) {
         // Vehicles never overtake in a lane. Their order stays cyclic as they wrap.
         const other=lane[(i+dir+lane.length)%lane.length]
         let room=((other.z-car.z)*dir+LENGTH)%LENGTH-6.4
-        if(player && Math.abs(player.x-car.x)<1.56) {
+        const limit=Math.sqrt(Math.max(room,0)*9)
+        let desired=Math.min(max,car.velocity+step*2.7,limit)
+        if(player&&Math.abs(player.x-car.x)<1.54){
           const ahead=(player.z-car.z)*dir
-          if(ahead>0) room=Math.min(room,ahead-3.4)
+          if(ahead>0&&ahead<(Math.abs(player.z-gate.z)<1.81?24:7.6)){
+            const stopSpeed=Math.sqrt(Math.max(0,ahead-3.46)*8.5)
+            desired=Math.min(desired,Math.max(stopSpeed,car.velocity-5.2*step))
+          }
         }
-        car.velocity=Math.max(0,Math.min(max,car.velocity+step*2.7,Math.sqrt(Math.max(room,0)*9)))
+        car.velocity=Math.max(0,desired)
         car.z+=dir*Math.min(step*car.velocity,Math.max(0,room))
         if(car.z>=START+LENGTH) car.z-=LENGTH
         if(car.z<START) car.z+=LENGTH
@@ -944,7 +956,21 @@ function traffic(scene, solid, prepareMedian, partitions) {
   }
   update(0,0)
   prepare(null)
-  return {cars,update,prepare}
+  function impact(p){
+    if(p.x<30.9||p.x>47.1)return false
+    // Player steps are <=22ms. Even the fastest car moves <28cm per step.
+    // At low speeds normal solid-body collision handles contact.
+    // Use the same rounded contact boundary as the solid-body solver so
+    // a fast display cannot push the avatar ahead of the car indefinitely.
+    for(const car of cars){
+      if(car.velocity<3.8)continue
+      const sx=Math.max(0,Math.abs(car.x-p.x)-car.w*.5)
+      const sz=Math.max(0,Math.abs(car.z-p.z)-car.d*.5)
+      if(sx*sx+sz*sz<=playerRadius*playerRadius)return true
+    }
+    return false
+  }
+  return {cars,update,prepare,impact}
 }
 
 export function buildStreet(scene, solid) {

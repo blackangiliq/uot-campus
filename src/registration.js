@@ -13,7 +13,7 @@ const total = fees.reduce((sum, [, price]) => sum + price, 0)
 const amount = value => value.toLocaleString('en-US') + ' د.ع'
 const storageKey = 'uot-campus.registration.v1'
 const stages = ['register', 'pay', 'collect', 'return', 'enrolled']
-const empty = () => ({ state: 'register', id: '', docs: [], serial: '', paidAt: 0 })
+const empty = () => ({ state: 'register', id: '', docs: [], serial: '', paidAt: 0, cafeSpent: 0, tea: 'idle' })
 
 function restore() {
   try {
@@ -24,7 +24,10 @@ function restore() {
     if (!Array.isArray(docs) || !docs.every(i => Number.isInteger(i) && documents[i])) return empty()
     if (state !== 'register' && (!id || typeof serial !== 'string' || !/^CS-[0-9]{6}$/.test(serial))) return empty()
     if (stages.indexOf(state) >= 2 && (!Number.isSafeInteger(paidAt) || paidAt <= 0 || paidAt > 8640000000000000)) return empty()
-    return { state, id, docs: [...new Set(docs)], serial: state === 'register' ? '' : serial, paidAt }
+    const cafeSpent = Number.isInteger(data.cafeSpent) && data.cafeSpent >= 0 &&
+      data.cafeSpent <= initialBalance-total ? data.cafeSpent : 0
+    const tea = ['ordered','carrying','finished'].includes(data.tea) ? data.tea : 'idle'
+    return { state, id, docs: [...new Set(docs)], serial: state === 'register' ? '' : serial, paidAt, cafeSpent, tea }
   } catch { return empty() }
 }
 
@@ -89,7 +92,7 @@ export function createRegistration({ onClose, onChange } = {}) {
   let viewingReceipt = false
   const course = () => data.state === 'register' ? null : tracks.find(item => item.id === data.id)
   const hasReceipt = () => ['return', 'enrolled'].includes(data.state)
-  const balance = () => initialBalance - (data.state === 'collect' || hasReceipt() ? total : 0)
+  const balance = () => initialBalance - data.cafeSpent - (data.state === 'collect' || hasReceipt() ? total : 0)
   function save() {
     try { localStorage.setItem(storageKey, JSON.stringify(data)) } catch { /* Allow session-only play. */ }
   }
@@ -260,6 +263,22 @@ export function createRegistration({ onClose, onChange } = {}) {
       data = empty()
       viewingReceipt = false
       advance('register')
+    },
+    get balance() { return balance() },
+    get cafeCredit() { return initialBalance-total-data.cafeSpent },
+    get hasExtras() { return data.cafeSpent>0||data.tea!=='idle' },
+    spend(price) {
+      if (![500,1000,1500].includes(price)||price>this.cafeCredit) return false
+      data.cafeSpent += price
+      save()
+      onChange?.()
+      return true
+    },
+    get tea() { return data.tea },
+    set tea(value) {
+      data.tea=value
+      save()
+      onChange?.()
     },
     get state() { return data.state },
     get course() { return course() },

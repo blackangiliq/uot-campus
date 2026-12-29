@@ -1,4 +1,4 @@
-import {gate,fenceSections} from './layout.js'
+import {gate,sideGate,fenceSections,technician,inCafe} from './layout.js'
 const byId=id=>document.getElementById(id)
 const compass=byId('compass').getContext('2d'),mini=byId('radar').getContext('2d'),big=byId('bigMap').getContext('2d')
 const tau=2*Math.PI,gold='#ffce54'
@@ -26,7 +26,12 @@ export function heading(yaw){
   g.fillStyle=gold;g.beginPath();g.moveTo(464,78);g.lineTo(454,94);g.lineTo(474,94);g.fill()
 }
 export function place({x,z}){
-  if(Math.abs(x-gate.x)<2&&Math.abs(z-gate.z)<2.15)return 'بوابة الشارع'
+  if(Math.abs(x-gate.x)<2&&Math.abs(z-gate.z)<2.15)return 'البوابة الرئيسية'
+  if(Math.abs(x-sideGate.x)<2.65&&Math.abs(z-sideGate.z)<2)return 'الباب الجانبي'
+  if(Math.abs(x-39)<.9&&Math.abs(z-gate.z)<2)return 'ممرّ المشاة'
+  if(inCafe({x,z}))return 'كافتريا الكلية'
+  if(x<24&&z>51)return 'ساحة البوابة'
+  if(Math.hypot(x-technician.x,z-technician.z)<2.4)return 'موظف الصيانة'
   if(x>=24)return x>=27?'الشارع الرئيسي':'رصيف الجامعة'
   if(x>3&&x<21&&z>11&&z<25.25)return 'حديقة الكلية'
   if(Math.abs(x)<3&&z<3&&z> -8.32)return 'بهو الكلية'
@@ -37,26 +42,41 @@ export function place({x,z}){
 }
 export function map(player,target,large=false,route=[]){
   const g=large?big:mini, w=g.canvas.width,h=g.canvas.height
-  const scale=large?11.9:10.8
+  const scale=large?8.65:10.8
   g.save();g.clearRect(0,0,w,h)
   g.fillStyle='#303b40';g.fillRect(0,0,w,h)
   g.translate(w/2,h/2)
   if(!large)g.rotate(-player.yaw)
-  g.scale(scale,scale);g.translate(large?-16:-player.x,large?-13:-player.z)
+  g.scale(scale,scale);g.translate(large?-16:-player.x,large?-24:-player.z)
   const rect=(x,z,a,b,c)=>{g.fillStyle=c;g.fillRect(x,z,a,b)}
   const circle=(x,z,r,c)=>{g.beginPath();g.arc(x,z,r,0,tau);g.fillStyle=c;g.fill()}
-  rect(-29,-24,53,75,'#535957')
+  rect(-29,-24,53,99,'#535957')
   rect(24,-80,31,180,'#b4b1a2');rect(27,-80,24,180,'#353e43')
   rect(38.2,-80,1.6,180,'#71845e')
-  for(let i=-26;i<57;i+=3.25)for(let x of [30.7,34.35,43.55,47.35])rect(x,i,.08,1.78,'#939c99')
-  for(let i=-26;i<57;i+=4.5)circle(39,i,.48,'#364b39')
-  rect(-4.65,7.4,7.74,34.2,'#94948b')
-  rect(-2.5,3.1,5.07,38.5,'#b5afa1')
+  for(let i=-26;i<75;i+=3.25)for(let x of [30.7,34.35,43.55,47.35])rect(x,i,.08,1.78,'#939c99')
+  for(let i=-26;i<75;i+=4.5)if(Math.abs(i-gate.z)>2.5)circle(39,i,.48,'#364b39')
+  rect(-4.65,7.4,7.74,50.2,'#94948b')
+  rect(-2.5,3.1,5.07,56.7,'#b5afa1')
   for(const z of [7.1,25.5])rect(1,z,23,3.1,'#a9a797')
-  rect(20.75,0,2.76,40,'#a9a797')
+  rect(20.75,7.08,2.76,25.1,'#a9a797')
   rect(3,11,17.7,14.33,'#455e49');rect(4,12,15.6,12.25,'#69865a')
-  rect(10.84,36.48,9.79,6.42,'#637b53')
-  rect(3.97,31.25,5.91,15.14,'#777f81')
+  rect(18.82,36.74,4.79,10.42,'#637b53')
+  rect(3.71,47.28,12.96,5.44,'#607848')
+  rect(-14,53.34,38,8.54,'#94948b')
+  rect(-2.45,gate.z-2.36,26.45,4.71,'#b5afa1')
+  for(const start of [27.1,40.01])for(let i=0;i<11;i++)rect(start+i*.97,gate.z-1.72,.48,3.44,'#dadbd3')
+  rect(4,32,14,14,'#d6cec2')
+  rect(4.22,32.22,13.56,13.56,'#376b63')
+  rect(9.75,31.84,2.5,.63,'#b7e1c4');rect(3.84,36.75,.63,2.5,'#b7e1c4')
+  rect(7.04,41.62,7.93,.82,'#ffe1a5')
+  for(const [x,z] of [[7,35],[15.36,35],[5.91,40.92],[16.32,40.92],[5.92,44.17],[16.32,44.17]])rect(x-.7,z-.41,1.4,.82,'#aea98b')
+  circle(technician.x,technician.z,.68,'#1f3539')
+  circle(technician.x,technician.z,.47,'#ff9c4d')
+  if(!large){
+    g.save();g.translate(11,37.4);g.rotate(player.yaw)
+    g.fillStyle='#fff9dd';g.font='700 3.4px Vazirmatn,Arial';g.textAlign='center'
+    g.fillText('الكافتريا',0,0,12.9);g.restore()
+  }
   circle(21.7,34.62,1.26,'#3f5742')
   circle(11.67,18,1.1,'#394d41');circle(11.67,18,.78,'#92b9c0')
   for(let [x,z,r] of [[21.8,4,2],[22,16,1.4],[11.8,2.9,1.65],[4.97,5.32,1.22],[-3.4,5.4,1.55],[-2,31,2.35],[10,31,3.12],[16,30,2.79]]){
@@ -67,11 +87,13 @@ export function map(player,target,large=false,route=[]){
   }
   rect(-8,0,3.28,7.4,'#7d8486')
   rect(-2.54,-8.18,5.08,11.1,'#565f61')
-  rect(20.36,28.27,2.17,1.89,'#5d6467')
+  rect(17.46,49.26,4.48,2.88,'#5d6467')
   for(const [a,b] of fenceSections){
     rect(gate.x-.25,a,.5,b-a,'#232f34')
   }
-  rect(gate.x-1.2,gate.z-1.15,1.5,2.3,'#f1e8d4')
+  for(const p of [gate,sideGate]){
+    for(const side of [-1,1])rect(p.x-1,p.z+side*p.width/2-.35,1.45,.7,'#f1e8d4')
+  }
   if(route.length){
     g.save()
     g.beginPath();g.moveTo(...route[0])
@@ -82,8 +104,8 @@ export function map(player,target,large=false,route=[]){
     g.restore()
   }
   if(large){
-    g.textAlign='center';g.fillStyle='#fff';g.font='700 1.44px Vazirmatn,Arial'
-    for(let [text,x,z] of [['كلية علوم الحاسوب',-4,-11],['الحديقة',14.69,15],['الجناح الغربي',-12.7,20],['المدخل',0,.04],['الشارع الرئيسي',32.5,15],['بوابة الشارع',20,35]]){
+    g.textAlign='center';g.fillStyle='#fff';g.font='700 2.18px Vazirmatn,Arial'
+    for(let [text,x,z] of [['كلية علوم الحاسوب',-4,-11],['الحديقة',14.69,15],['الجناح الغربي',-12.7,20],['المدخل',0,.04],['الشارع الرئيسي',32.5,15],['الباب الجانبي',21.66,29.85],['الكافتريا',11,38.3],['الصيانة',2.53,29.34],['البوابة الرئيسية',17.4,56.29],['الملعب',6,67.28]]){
       g.save();g.translate(x,z);if(x>30)g.rotate(-Math.PI/2)
       g.shadowColor='#10151a';g.shadowBlur=4;g.fillText(text,0,0);g.restore()
     }
@@ -91,7 +113,7 @@ export function map(player,target,large=false,route=[]){
   g.restore()
   g.save();g.translate(w/2,h/2)
   if(!large)g.rotate(-player.yaw)
-  if(large)g.translate((player.x-16)*scale,(player.z-13)*scale)
+  if(large)g.translate((player.x-16)*scale,(player.z-24)*scale)
   if(target){
     const dx=target.x-player.x,dz=target.z-player.z
     const a=Math.atan2(dz,dx),d=Math.min(large?999:187,Math.hypot(dx,dz)*scale)

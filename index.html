@@ -72,7 +72,22 @@
         <div class="row floors" id="floors"></div>
         <p id="progress"></p>
       </div>
-      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة</button><button data-spawn="2">الحديقة</button><button data-spawn="3">المدخل</button></div>
+      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">الحديقة</button><button data-spawn="3">المدخل</button></div>
+    </section>
+  </div>
+  <div class="overlay" id="roadDeath" role="dialog" aria-modal="true" aria-labelledby="deathTitle" hidden>
+    <div class="death-content">
+      <svg viewBox="0 0 110 30" aria-hidden="true"><path d="M1 17h29l5-6 7 10 9-19 9 26 6-11h43"/></svg>
+      <h1 id="deathTitle">توفّيت بحادث سير</h1>
+      <p>تقدّمك محفوظ. انتبه للسيارات بالاتجاهين.</p>
+      <button class="primary" id="respawn">ارجع للرصيف <kbd>R</kbd></button>
+    </div>
+  </div>
+  <div class="overlay" id="campusTalk" role="dialog" aria-modal="true" aria-labelledby="talkTitle" hidden>
+    <section>
+      <header><div><small id="talkKicker"></small><h1 id="talkTitle"></h1></div><button data-close aria-label="إغلاق">×</button></header>
+      <p id="talkLine"></p><div id="talkActions"></div>
+      <div id="talkFooter"></div>
     </section>
   </div>
   <div class="overlay" id="lesson" hidden>
@@ -85,7 +100,7 @@
   <div class="overlay" id="confirmReset" hidden>
     <section>
       <header><h1>بدء لعبة جديدة</h1><button aria-label="إلغاء" data-close>×</button></header>
-      <p>راح تنمسح معاملة التسجيل والوصل وحضور القاعات المحفوظة بهذا المتصفح. تريد تبدأ من جديد؟</p>
+      <p>راح تنمسح معاملة التسجيل والوصل والمشتريات وتقدّم المهام المحفوظ بهذا المتصفح. تريد تبدأ من جديد؟</p>
       <div class="row"><button data-close>إلغاء</button><button id="newGame">مسح التقدّم والبدء</button></div>
     </section>
   </div>

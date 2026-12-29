@@ -3,7 +3,11 @@ import {kit,surface,mapped,seeded} from './kit.js'
 import {createBotany} from './botany.js'
 import {createPeople} from './people.js'
 import {buildGate} from './gate.js'
-import {gate} from './layout.js'
+import {gate,sideGate,technician} from './layout.js'
+import {cafeteria} from './cafeteria.js'
+import {createTechnician} from './technician.js'
+import {createVisitors,styles} from './visitors.js'
+import {approachRoad} from './approachRoad.js'
 import {fountain} from './fountain.js'
 
 export function site(scene,solid,m){
@@ -20,7 +24,7 @@ export function site(scene,solid,m){
     plants.palm(x,z,h);solid(x,z,.65,.65)
   }
   flat(-38,0,124,280,m.cement,-.032,0xd8d3cb)
-  flat(9.625,31,28.75,50,m.pink,0)
+  flat(9.625,37.75,28.75,63.5,m.pink,0)
   flat(9.625,3.7,28.75,7.4,m.grey,.003)
   flat(-1,4.63,19,5.89,m.grey,.012)
   flat(0,6.1,5.4,3.66,m.grey,.016)
@@ -31,16 +35,16 @@ export function site(scene,solid,m){
   hedge(5.289,5.31,5.43,1.39,.963)
   hedge(14.655,5.35,11.95,1.36,.978)
   palm(11.83,2.76,10.15)
-  palm(17.66,33,9.65)
-  palm(-.44,40,8.35)
+  palm(19.92,36.1,9.65)
+  palm(-2.94,40,8.35)
   tree(22,5.14,16.8,3.55)
   tree(22.39,16,15,3.19)
   tree(16.71,28.98,9.1,3.31)
-  tree(8.8,29.8,9.8,4.08)
+  tree(8.45,29.12,9.8,3.92)
   tree(-2,31.2,8.54,3.66)
   tree(-2.23,35.5,7.9,3.2)
   tree(-10,5.2,7.4,2.8)
-  tree(3.6,38,7.7,3.26)
+  tree(-2.7,42.25,7.7,3.26)
   tree(21.88,-12,13.6,4)
   palm(20.61,-21,10.75)
   // Garden, with open gaps in the perimeter for the walking route.
@@ -84,6 +88,7 @@ export function site(scene,solid,m){
     }
     for(let j=0;j<=5;j++){
       let xx=start+.394+j*(len-.792)/5
+      if(z===27&&j===2)xx+=1.5
       box(xx,2.935,z,.085,.142,3.12,metal)
       if(j%2===1){
         box(xx,2.845,z,.145,.052,1.173,0x91978c)
@@ -101,7 +106,7 @@ export function site(scene,solid,m){
   }
   canopy(2.674,23.48,8.57)
   canopy(2.96,23.48,27)
-  const length=gate.z-10.5,mid=10.17+length/2
+  const length=sideGate.z+1.35-10.17,mid=10.17+length/2
   box(22.05,3.135,mid,3.032,.103,length,buff)
   for(let i=0;i<13;i++)box(20.61+i*.238,3.198,mid,.048,.042,length,0xcccac3)
   for(let i=0;i<5;i++){
@@ -111,40 +116,22 @@ export function site(scene,solid,m){
     solid(20.663,j,.11,.11)
   }
   buildGate(scene,solid,m)
-  // The long, low utility building behind the second canopy is seen
-  // from above. Its roofline is fixed here and its wall details are inferred.
-  const roofX=6.9,roofZ=38.8
-  box(roofX,1.474,roofZ,5.76,3.042,15.02,0xe3dacc,m.cream)
-  box(roofX,3.058,roofZ,6.027,.157,15.282,0xf3eee7,m.cement)
-  solid(roofX,roofZ,5.91,15.14)
-  for(const s of [-1,1]){
-    box(roofX+s*2.841,3.349,roofZ,.137,.479,15.06,0xd8be9c)
-    box(roofX,3.349,roofZ+s*7.445,5.79,.479,.148,0xd8be9c)
+  const cafeUpdate=cafeteria(scene,solid,m)
+  const tech=createTechnician(scene,technician.x,technician.z,-1.77)
+  solid(technician.x,technician.z,.77,.96)
+  shadow(technician.x,technician.z,1.45,1.67,.05)
+  palm(21.93,34.14,8.25)
+  flat(21.21,41.94,4.78,10.38,m.grass,.015)
+  hedge(19.11,41.82,.53,10,.72)
+  tree(21.36,41.23,8.73,3.24)
+  tree(20.26,46.41,9.14,3.08)
+  approachRoad(scene,solid,m)
+  for(const z of [49.1,54.6,61.5,65.8,70.2]){
+    tree(-15.8,z,9.18,3.84)
   }
-  for(const z of [33.264,40.227,43.527]){
-    cyl(8.28,3.747,z,.611,1.214,0xdfdace)
-    for(let j=0;j<5;j++)cyl(8.28,3.258+j*.211,z,.631,.045,0xc1bdb0)
-    cyl(8.28,4.387,z,.32,.087,0x494744)
-  }
-  for(const z of [33,36.74,40.48,44.22]){
-    box(9.802,1.855,z,.122,1.431,2.008,0x655e55)
-    face(9.87,1.856,z,1.895,1.293,m.blind,0xb1af9e,Math.PI/2)
-    box(9.932,2.636,z,.481,.118,2.343,0xdbccad,m.cement)
-    for(const side of [-1,1])box(9.913,1.852,z+side*.31,.09,1.399,.052,0xddd2bf)
-  }
-  box(6.76,1.248,31.256,1.617,2.49,.104,0x64645a)
-  box(6.76,2.635,31.01,2.46,.168,.973,0xb8ad98)
-  for(const s of [-1,1]){
-    box(6.76+s*.396,1.238,31.194,.717,2.396,.052,0x708071)
-    box(6.76+s*.116,1.164,31.148,.056,.357,.061,0x393c38)
-  }
-  // Palm beside the open grille and a strip of planted soil by the side path.
-  palm(21.73,34.62,8.25)
-  flat(15.7,39.67,9.65,6.42,m.grass,.015)
-  hedge(15.62,36.59,9.4,.731,.784)
-  hedge(20.371,39.72,.71,6.7,.863)
-  tree(14,40.42,8,3.53)
-  tree(19,41.5,7.85,2.71)
+  for(const x of [4,8.5,15,19,22])tree(x,85.8,10.96,3.42)
+  hedge(-14.57,57.42,.69,20.66,1.36)
+  for(const [x,z,h,r] of [[-9.64,49.16,11.2,4.67],[-4.65,47.65,8.78,3.83],[12.96,49.53,9.3,3.68],[4.85,50.21,8.3,3.42],[18.6,65.55,9,3.84],[-8.15,62.5,10,4.01]])tree(x,z,h,r)
   // Bin and seats alongside the garden.
   for(let x of [4,13.76,20]){
     cyl(x,.443,6.721,.177,.911,0x303332,m.metal)
@@ -161,11 +148,15 @@ export function site(scene,solid,m){
     shadow(x,z,3.46,1.52);solid(x,z,1.91,.49)
   }
   // Neighbouring blocks provide a skyline beyond the playable perimeter.
-  for(let [x,z,w,d] of [[-29,14,9,71],[0,-34,36,19],[8,54,29.5,16],[6,-69,29,28]]){
+  for(let [x,z,w,d] of [[-29,14,9,71],[-31,61,13,43],[0,-34,36,19],[3,94,40,16],[6,-69,29,28]]){
     let h=10+r()*10
     box(x,h/2,z,w,h,d,0xd1b294,m.cream);solid(x,z,w,d)
     for(let i=0;i<h/3-1;i++)for(let j=0;j<w-1;j+=3){
       for(let s of [-1,1])box(x-w/2+1.42+j,1.9+i*3,z+d*.5*s,1.581,1.68,.14,0x575d60)
+    }
+    if(x< -22&&z>50){
+      for(let u=0;u<12;u++)for(let a=0;a<4;a++)
+        box(x+w/2,2.01+a*3.2,z-19+u*3.39,.14,1.8,1.68,0x6a6861)
     }
     box(x,h,z,w+.632,.428,d+.61,0xdacbb1)
   }
@@ -189,6 +180,17 @@ export function site(scene,solid,m){
   people.walk([[25.54,36.4],[25.54,-11.13]],1.265,5,.2)
   people.walk([[26.35,3.65],[26.35,42.6]],1.42,0,.15)
   people.walk([[53,45.8],[53,-18.8]],1.26,1,.37)
+  const visitors=createVisitors(scene,[
+    {x:-2.72,z:12.83,yaw:1.23,style:styles.navySuit},
+    {x:-1.88,z:13.31,yaw:-1.89,style:styles.charcoalSuit},
+    {x:-1.68,z:12.34,yaw:-.95,style:styles.graySuit},
+    {x:3.31,z:8.06,yaw:-.52,style:styles.blueBlazer},
+    {x:2.64,z:8.84,yaw:2.31,style:styles.tealBlazer},
+    {path:[[11.03,55.3],[2,55.3],[2,40.86]],speed:1.17,style:styles.oliveTee},
+    {path:[[-.97,29.73],[-.97,56.47]],speed:1.02,style:styles.pinstripe,offset:.43},
+    {x:14.1,z:29.8,yaw:1.5,style:styles.roseBlouse},
+    {path:[[22.27,29.81],[22.27,9.28]],speed:1.31,style:styles.blackTee,offset:.64}
+  ])
   const blob=new T.MeshBasicMaterial({map:m.ao.map,transparent:true,opacity:.74,depthWrite:false})
   const geometry=new T.PlaneGeometry(1.39,.89)
   const feet=scene.children.filter(o=>o.isSkinnedMesh).map(person=>{
@@ -196,7 +198,11 @@ export function site(scene,solid,m){
     shade.rotation.x=-Math.PI/2;scene.add(shade)
     return {person,shade}
   })
-  return (t,dt)=>{
+  return (t,dt,player)=>{
+    cafeUpdate(t,player)
+    tech.model.visible=!player||Math.hypot(player.x-technician.x,player.z-technician.z)<35
+    if(tech.model.visible)tech.update(t)
+    visitors(t)
     animateWater(t,dt)
     people.update(t,dt)
     for(const {person,shade} of feet){

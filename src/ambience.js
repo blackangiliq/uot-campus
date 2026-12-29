@@ -133,5 +133,10 @@ export function createAmbience() {
     road(inside ? .032 : .096+.17*street,130+street*176)
     tyres(.18*near(passing),1120+280*Math.max(-1,Math.min(1,motion)))
   }
-  return {resume,mute,update,door}
+  function impact(){
+    if(!active())return
+    burst(420,56,.92,.004,.36)
+    burst(2700,330,.23,.002,.23)
+  }
+  return {resume,mute,update,door,impact}
 }

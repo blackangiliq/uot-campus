@@ -1,6 +1,7 @@
 // Build the navigation grid from the same static obstacles that block the player.
 // The door is automatic and traffic is dynamic, so neither is a permanent wall.
-export function createGuide(obstacles,bounds=[-14,-17.94,54.68,44.91],pitch=.32){
+import {campusBounds,gate,sideGate} from './layout.js'
+export function createGuide(obstacles,bounds=campusBounds,pitch=.32){
   const [west,north,east,south]=bounds, left=west-pitch*2, top=north-pitch*2
   const width=Math.ceil((east-left)/pitch)+3, height=Math.ceil((south-top)/pitch)+3, size=width*height
   const cellX=x=>Math.round((x-left)/pitch)
@@ -78,5 +79,45 @@ export function createGuide(obstacles,bounds=[-14,-17.94,54.68,44.91],pitch=.32)
     }
     line.push([goal.x,goal.z])
     return line
+  }
+}
+// Route the two approaches through their own openings. Ordinary shortest
+// paths from the crosswalk would otherwise run down a live traffic lane
+// and enter through the little garden gate instead of the arch.
+export function createCampusGuide(blocks,entrance,exit){
+  const grid=createGuide(blocks)
+  const corner={x:.48,z:gate.z}, crossing={x:25.71,z:gate.z}
+  const underRoof={x:22.12,z:sideGate.z}, bend={x:22.12,z:8.57}, end={x:0,z:8.57}
+  const median={x:39,z:gate.z}, far={x:52.73,z:gate.z}
+  const cache=new Map()
+  function join(p,through){
+    const line=[[p.x,p.z]]
+    let start=p
+    for(const next of through){
+      if(start===p&&Math.hypot(p.x-next.x,p.z-next.z)<.15)continue
+      const id=[start.x,start.z,next.x,next.z].join('/')
+      const path=start===p?grid(start,next):cache.get(id)||grid(start,next)
+      if(start!==p)cache.set(id,path)
+      if(path.length<2)return grid(p,through.at(-1))
+      line.push(...path.slice(1));start=next
+    }
+    return line
+  }
+  return (p,goal)=>{
+    if(!goal)return []
+    const {x,z}=p
+    if(goal===entrance){
+      if(x>=27.2&&(z>=43||x>37.9)){
+        const first=x>51.1?[far]:x>38.1&&x<39.9?[median]:[]
+        return join(p,[...first,crossing,corner,goal])
+      }
+      if(x>2.35&&z>52.8)return join(p,[corner,goal])
+      if(x>=23.25&&z>=43)return join(p,[crossing,corner,goal])
+      if(x>=23.25&&z<43)return join(p,[underRoof,bend,end,goal])
+      if(x>20.62&&z>10.13&&z<32.33)return join(p,[bend,end,goal])
+      if(x>2.52&&x<23.25&&Math.abs(z-8.57)<1.43)return join(p,[end,goal])
+    }
+    if(goal===exit&&x<gate.x&&z<52.55)return join(p,[corner,goal])
+    return grid(p,goal)
   }
 }

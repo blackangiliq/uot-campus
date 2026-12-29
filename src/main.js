@@ -10,9 +10,10 @@ import {college} from './college.js'
 import {site} from './site.js'
 import {buildStreet} from './street.js'
 import {heading,place,map} from './navigation.js'
-import {createGuide} from './route.js'
+import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
-import {gate} from './layout.js'
+import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane} from './layout.js'
+import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
 
 const $=id=>document.getElementById(id)
@@ -21,15 +22,20 @@ const mobile=matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer
 const player={x:0,z:0,yaw:0,pitch:0,dy:0,jump:0,ground:0,walk:0,sway:0}
 const spawnPoints=[
   [0,11.24,0,.058],
-  [25.51,gate.z,.535,.073],
+  [25.51,gate.z,Math.PI/2,-.048],
   [17.17,22.2,-.965,.172],
   [0,7.87,0,.138],
-  [26.48,gate.z+1.28,-1.115,-.021]
+  [39,gate.z,-Math.PI/2,.086],
+  [11,26.12,Math.PI,.084],
+  [1.19,31.79,.989,-.245],
+  [26.38,sideGate.z+.43,-1.42,.045],
+  [25.72,gate.z,-Math.PI/2,.017]
 ]
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
-  {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة إلى الشارع الرئيسي'}
+  {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
 let renderer,scene,camera,building,traffic,animateSite,sun,guide
@@ -51,6 +57,7 @@ function spawn(which){
   const portrait=window.innerWidth/window.innerHeight<.65
   Object.assign(player,{x,z:which===0&&portrait?14.5:z,yaw,pitch,jump:0,dy:0,sway:0,ground:0})
   if(camera)eye(0,0)
+  nearRoad=false
   if(ready)objective()
 }
 function warp(f){
@@ -72,11 +79,11 @@ function notice(message){
 }
 function objective(){
   const target=tasks[task]
-  const data=touring?{
+  const data=(!indoor()&&teaObjective(registration))||(touring?{
     label:target?'جولة الحرم':'اكتملت الجولة',
     count:'0'+Math.min(task+1,3)+' / 03',title:target?.title||'تجوّل بحرية في الحرم',
     target:target&&indoor()?floor?{x:stairs.down,z:stairs.landing,y:-.95,stairs:-1}:exitTarget:target
-  }:mission(registration,floor,tasks[0])
+  }:mission(registration,floor,tasks[0]))
   goal=data.target
   $('count').textContent=data.count
   $('goal').textContent=data.title
@@ -84,7 +91,7 @@ function objective(){
   $('beacon').hidden=!goal
   $('switchStory').textContent=touring?'مهمة التسجيل':'جولة الحرم'
   $('startText').textContent=registration.state==='register'?'ابدأ يومك الأول':'تابع يومك الجامعي'
-  $('reset').textContent=registration.state==='register'&&!visited.size?'العودة للبداية':'لعبة جديدة'
+  $('reset').textContent=registration.state==='register'&&!visited.size&&!registration.hasExtras?'العودة للبداية':'لعبة جديدة'
   routeX=Infinity;lastMap=0;lastYaw=NaN
 }
 function checkTask(){
@@ -93,7 +100,7 @@ function checkTask(){
   const success=[
     indoor(),
     !indoor()&&Math.hypot(x-11.67,z-18)<3.15,
-    !indoor()&&x>gate.x+.46
+    !indoor()&&x>gate.x+.46&&Math.abs(z-gate.z)<gate.width/2
   ][task]
   if(touring&&success){
     notice(['وصلت إلى بهو الكلية','اكتشفت نافورة الحديقة','أكملت الجولة · استكشف المكان بحرية'][task++])
@@ -116,7 +123,8 @@ function moveBetweenZones(lastX){
   objective()
 }
 function interaction(){
-  if(!active||!indoor())return
+  if(!active)return
+  if(!indoor())return campusPrompt(player,registration)
   const r=roomAt(player,floor)
   if(!r)return
   if(r.office){
@@ -128,6 +136,11 @@ function use(){
   if(dialog)return
   const action=interaction()
   if(!action)return
+  if(action.kind){
+    showPanel('campusTalk')
+    talk(action.kind,registration,()=>closePanel(),notice)
+    return
+  }
   const {r}=action
   if(r.office)return openDesk(r.type)
   heldPosition={...player}
@@ -214,7 +227,7 @@ function door(dt){
   }
 }
 function resolve(list){
-  const radius=.264
+  const radius=playerRadius
   for(const o of list){
     const dx=player.x-o.x,dz=player.z-o.z,ax=o.w*.5,az=o.d*.5
     if(Math.abs(dx)>=ax+radius||Math.abs(dz)>=az+radius)continue
@@ -230,6 +243,7 @@ function eye(dt,move){
   const p=player, {x,z}=p
   let height=0
   if(indoor())height=surfaceHeight(player,floor)
+  else if(inCafe(p))height=.038
   else if(x>27&&x<51)height=x>38.15&&x<39.85?.03:-.12
   else if(Math.abs(x)<3&&z<4.32)height=.09
   else if(Math.abs(x)<1.28&&z<13.5)height=.06
@@ -242,6 +256,20 @@ function eye(dt,move){
   camera.rotation.set(p.pitch,-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }
+function roadAccident(){
+  if(dialog||!active)return
+  sound.impact()
+  $('notice').classList.remove('on')
+  showPanel('roadDeath')
+  $('respawn').focus({preventScroll:true})
+}
+function respawn(){
+  if(dialog!=='roadDeath')return
+  spawn(8)
+  play()
+  notice('رجعت للرصيف يم البوابة الرئيسية')
+}
+let nearRoad=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
   if(!active){eye(dt,0);return}
@@ -259,8 +287,14 @@ function walk(dt){
   if(indoor()){
     resolve(inside.floor(floor).obstacles)
   }else{
-    resolve(blocks);resolve(movingDoor);resolve(traffic.cars)
-    p.x=clamp(p.x,-14,54.68);p.z=clamp(p.z,-17.94,44.91)
+    resolve(blocks);resolve(movingDoor)
+    if(traffic.impact(p))return roadAccident()
+    resolve(traffic.cars)
+    const [west,north,east,south]=campusBounds
+    p.x=clamp(p.x,west,east);p.z=clamp(p.z,north,south)
+    const hazard=onLane(p)
+    if(hazard&&!nearRoad)notice('انتبه للسيارات · الشارع باتجاهين')
+    nearRoad=hazard
   }
   moveBetweenZones(lastX)
   const metres=Math.hypot(p.x-lastX,p.z-lastZ)
@@ -303,14 +337,16 @@ function hud(){
   let marker=target
   if(indoor()){
     // Mark the first visible bend on the walkable route, not a point behind a wall.
-    const turn=route.slice(1).find(([x,z])=>Math.hypot(x-p.x,z-p.z)>1.46)
+    const turn=route.find(([x,z])=>Math.hypot(x-p.x,z-p.z)>1.46)
     if(turn)marker={x:turn[0],z:turn[1],y:Math.abs(turn[0]-target.x)<.05&&Math.abs(turn[1]-target.z)<.05?target.y:1.18}
     if(target.stairs&&p.z>.8&&Math.abs(p.x-target.x)<1.28)
       marker={x:target.stairs===1?stairs.down:stairs.up,z:stairs.landing,y:target.y}
     else if(p.z>stairs.base&&Math.abs(p.x-stairs.center)<2.2&&Math.abs(marker.z-p.z)>2)
       marker={x:p.x<stairs.center?stairs.up:stairs.down,z:-3.46,y:1.16}
-  }else if(target===tasks[0]&&p.x>gate.x+.4&&Math.abs(p.z-gate.z)>2.1)marker={x:gate.x,z:gate.z,y:1.36}
-  else if(target===tasks[2]&&p.x<gate.x-1.95)marker={x:gate.x,z:gate.z,y:1.36}
+  }else if(route.length>2&&(p.z>25||target===tasks[2]||p.x>=23.5||registration.tea==='ordered'||registration.tea==='carrying')){
+    const bend=route.find(([x,z])=>Math.hypot(x-p.x,z-p.z)>1.82)
+    if(bend)marker={x:bend[0],z:bend[1],y:1.18}
+  }
   const dx=marker.x-p.x,dz=marker.z-p.z
   const dist=Math.hypot(dx,dz),front=dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw)
   dot.set(marker.x,marker.y+(floor||0)*rise,marker.z).project(camera)
@@ -424,6 +460,7 @@ function inputs(){
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=()=>play()
   $('use').onclick=use
+  $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
   $('switchStory').onclick=()=>{
     touring=!touring;task=0;objective();play();checkTask()
@@ -441,7 +478,7 @@ function inputs(){
   $('viewMap').onclick=$('mapButton').onclick=()=>showPanel('mapScreen')
   $('resume').onclick=()=>play()
   $('reset').onclick=()=>{
-    if(registration.state!=='register'||visited.size)showPanel('confirmReset')
+    if(registration.state!=='register'||visited.size||registration.hasExtras)showPanel('confirmReset')
     else restart()
   }
   $('newGame').onclick=restart
@@ -461,7 +498,7 @@ function inputs(){
   for(const el of document.querySelectorAll('[data-spawn]'))el.onclick=()=>{
     spawn(Number(el.dataset.spawn));play()
   }
-  for(const el of document.querySelectorAll('.overlay'))el.onclick=e=>{if(e.target===el)closePanel()}
+  for(const el of document.querySelectorAll('.overlay'))el.onclick=e=>{if(e.target===el&&dialog!=='roadDeath')closePanel()}
   document.addEventListener('pointerlockchange',()=>{
     edgeTurn=0
     if(document.pointerLockElement===game){
@@ -501,13 +538,17 @@ function inputs(){
     if(e.altKey||e.ctrlKey||e.metaKey||!ready)return
     const c=e.code
     if(e.repeat)return
+    if(dialog==='roadDeath'){
+      if(c==='KeyR'||c==='Enter'||c==='Space'){e.preventDefault();respawn()}
+      return
+    }
     if(dialog==='desk')return
     if(c==='Escape'||c==='KeyP'){
       if(dialog)closePanel()
       else showPanel('menu')
       return
     }
-    if(dialog==='lesson'||dialog==='confirmReset')return
+    if(dialog==='lesson'||dialog==='confirmReset'||dialog==='campusTalk')return
     if(c==='KeyE'&&!dialog)return use()
     if(c==='KeyB'&&!dialog)return openDesk('wallet')
     if(c==='KeyM'){
@@ -560,10 +601,11 @@ function tick(now){
         door(dt/steps)
       }
       walk(dt/steps)
+      if(dialog)break
     }
     if(indoor())inside.update(floor,player,elapsed)
     else{
-      animateSite(elapsed,dt)
+      animateSite(elapsed,dt,player)
       traffic.prepare(camera)
     }
     hud()
@@ -578,12 +620,13 @@ async function init(){
   scene=new T.Scene()
   scene.fog=new T.FogExp2(0xecdac1,.009)
   camera=new T.PerspectiveCamera(62,1,.042,275)
-  spawn(0);skyDome(scene)
+  const startPoint=entryLinks.get(location.hash)??0
+  spawn(startPoint);skyDome(scene)
   scene.add(new T.HemisphereLight(0xdfefff,0xdac6b1,1.72))
   sun=new T.DirectionalLight(0xfff5e9,3.22)
   sun.position.set(42,54,46);sun.target.position.set(10,0,11)
   sun.castShadow=true
-  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:.3,far:145})
+  Object.assign(sun.shadow.camera,{left:-48,right:48,top:52,bottom:-62,near:.3,far:145})
   sun.shadow.normalBias=.031;sun.shadow.bias=-.000125
   scene.add(sun,sun.target)
   readOptions()
@@ -594,14 +637,14 @@ async function init(){
   animateSite=site(scene,solid,m)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
-  guide=createGuide(blocks)
+  guide=createCampusGuide(blocks,tasks[0],tasks[2])
   await Promise.all([textures,document.fonts.ready])
   registration=createRegistration({
     onChange:objective,
     onClose:()=>{dialog=null;if(active)play()}
   })
   inputs()
-  animateSite(0,0)
+  animateSite(0,0,player)
   // Capture static campus reflections once, before fitting the entrance glass.
   if(quality!=='low'){
     const environment=new T.WebGLCubeRenderTarget(quality==='high'||(quality==='auto'&&!mobile)?512:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -624,6 +667,13 @@ async function init(){
   view=new T.MeshBasicMaterial({map:exterior.texture,color:0xfff7ed})
   objective()
   ready=true
+  if(startPoint)$('startText').textContent='ابدأ التجوّل'
+  window.addEventListener('hashchange',()=>{
+    const entry=entryLinks.get(location.hash)
+    if(entry===undefined||dialog)return
+    clearKeys();spawn(entry)
+    if(!active)$('startText').textContent='ابدأ التجوّل'
+  })
   const warmLobby=()=>{if(!active)setupInside()}
   if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2300})
   else setTimeout(warmLobby,750)

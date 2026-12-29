@@ -4,14 +4,14 @@ import {surface,seeded} from './kit.js'
 // Soft sky occlusion from the buildings, curbs, trees and railings is static.
 // Project it on the courtyard in one pass rather than running SSAO every frame.
 export function bakeCourtyard(scene,objects){
-  const map=surface(1024,1536,(g,w,h)=>{
+  const map=surface(1024,2048,(g,w,h)=>{
     for(const [reach,alpha] of [[14,.24],[5,.34],[1.8,.39]]){
       g.shadowBlur=reach
       g.shadowColor='rgba(39,29,22,'+alpha+')'
       g.shadowOffsetX=w
       g.fillStyle='#241e1b'
       for(const o of objects){
-        if(o.x>24.5||o.z>49||o.z< -21)continue
+        if(o.x>24.5||o.z>69||o.z< -21)continue
         const x=(o.x+16-o.w*.5)*25-w,y=(o.z+12-o.d*.5)*25
         g.fillRect(x,y,o.w*25,o.d*25)
       }
@@ -24,11 +24,11 @@ export function bakeCourtyard(scene,objects){
       g.fillRect(x,y,rng()*2.3,rng()*1.7)
     }
   })
-  const ground=new T.Mesh(new T.PlaneGeometry(1024/25,1536/25),new T.MeshBasicMaterial({
+  const ground=new T.Mesh(new T.PlaneGeometry(1024/25,2048/25),new T.MeshBasicMaterial({
     map,transparent:true,depthWrite:false,toneMapped:false
   }))
   ground.rotation.x=-Math.PI/2
-  ground.position.set(1024/50-16,.026,1536/50-12)
+  ground.position.set(1024/50-16,.026,2048/50-12)
   scene.add(ground)
 }
 
