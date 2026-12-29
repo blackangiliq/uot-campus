@@ -10,7 +10,7 @@ const server=await createServer({
     name:'campus-walk-test',
     transform(source,id){
       if(!id.endsWith('/src/main.js'))return
-      return source+'\nwindow.worldForTest = () => ({player,guide,checkTask,walk,door,tasks,task,blocks,traffic,doorOpen,renderer,floor,goal,routeTo,interaction,levels,stairs,visited,registration})'
+      return source+'\nwindow.worldForTest = () => ({player,guide,checkTask,walk,door,tasks,task,blocks,traffic,doorOpen,renderer,floor,goal,routeTo,interaction,levels,stairs,visited,registration,pranks,spawn,eye})'
     }
   }]
 })
@@ -124,6 +124,7 @@ try{
   assert.equal(errors.length,0,errors.join('\n'))
   console.log('Full walking route, jump, map, graphics and reset passed')
   await firstDay(page)
+  await secretClub(page)
   assert.equal(errors.length,0,errors.join('\n'))
 }finally{
   await browser?.close()
@@ -193,7 +194,7 @@ async function firstDay(page){
   await accept()
   assert.equal(await page.evaluate(()=>window.worldForTest().registration.tea),'finished')
   await travel(5)
-  assert.equal((await follow([11,40.68])).at,'cafe')
+  assert.equal((await follow([16.75,3.85])).at,'cafe')
   await use()
   await page.locator('#talkActions button').last().click()
   assert.equal(await page.evaluate(()=>window.worldForTest().registration.balance),73500)
@@ -311,4 +312,89 @@ async function firstDay(page){
   assert.equal(await state(),'register')
   assert.equal(await page.evaluate(()=>window.worldForTest().visited.size),0)
   console.log('All 18 classrooms, desk access, stairs, quiz, wallet and local saves passed')
+}
+
+async function secretClub(page){
+  page.setDefaultTimeout(10000)
+  const key=k=>page.keyboard.press(k)
+  const ready=()=>page.waitForFunction(()=>document.pointerLockElement?.id==='game')
+  const balance=()=>page.evaluate(()=>window.worldForTest().registration.balance)
+  const go=async(i,yaw)=>page.evaluate(([i,yaw])=>{
+    const w=window.worldForTest()
+    w.spawn(i)
+    if(yaw!=null)w.player.yaw=yaw
+    w.walk(1/60)
+    return w.interaction()?.student?.id
+  },[i,yaw])
+  async function purchase(code,name,item,price){
+    const start=await balance()
+    await key('e')
+    await page.locator('#word').waitFor()
+    assert.equal(await page.locator('#word').inputValue(),'')
+    assert.ok(!(await page.locator('#who').innerText()).includes(name))
+    await page.locator('#word').pressSequentially('qpebmh')
+    await key('Enter')
+    assert.ok(!await page.locator('#getItem').isVisible())
+    await page.locator('#word').fill(code)
+    await key('Enter')
+    assert.equal(await page.locator('#who').innerText(),name)
+    await page.locator('#getItem').click()
+    await ready()
+    assert.equal(await balance(),start-price)
+    assert.equal(await page.evaluate(()=>window.worldForTest().pranks.game.held),item)
+  }
+  await page.locator('#play').click()
+  await ready()
+  assert.equal(await go(9,-.31),'karrar')
+  await purchase('اسلحة','كرار','blaster',1500)
+  await purchase(' أَسْلِحَه! ','كرار','blaster',0)
+  assert.equal(await go(9,.31),'taiba')
+  await purchase('أسلحة','طيبة','popper',2000)
+  await page.evaluate(()=>{
+    const {player,eye}=window.worldForTest()
+    player.yaw=Math.atan2(8.55-player.x,player.z-24.74);player.pitch=-.05
+    eye(0,0)
+  })
+  await key('t')
+  assert.equal(await page.evaluate(()=>window.worldForTest().pranks.game.ducks.count),1)
+  assert.equal(await go(11),'hamza')
+  await purchase('قنبلة','حمزة','bomb',0)
+  await key('t')
+  assert.ok(await page.evaluate(()=>window.worldForTest().pranks.game.armed))
+  await page.keyboard.down('s')
+  await page.waitForFunction(()=>window.worldForTest().player.z<56.8)
+  await page.keyboard.up('s')
+  await key('t')
+  assert.ok(!await page.evaluate(()=>window.worldForTest().pranks.game.armed))
+  assert.ok(!await page.evaluate(()=>window.worldForTest().pranks.game.ending))
+  await go(11)
+  await key('t')
+  await page.waitForTimeout(800)
+  await key('t')
+  await page.locator('#roadDeath').waitFor()
+  assert.match(await page.locator('#deathTitle').innerText(),/القصاصات/)
+  await key('r');await ready()
+  assert.equal(await go(10),'ahmed')
+  await purchase('مسدس','أحمد الباقر','pistol',3000)
+  await key('q');await page.locator('#rebound').click()
+  await page.locator('#stay').click()
+  await page.locator('#rebound').click()
+  await page.locator('#out').click()
+  await page.locator('#roadDeath').waitFor()
+  assert.match(await page.locator('#deathTitle').innerText(),/الطلقة/)
+  await page.locator('#respawn').click();await ready()
+  await page.reload()
+  await page.locator('#loading[hidden]').waitFor({state:'attached',timeout:30000})
+  assert.equal(await balance(),68500)
+  await page.locator('#play').click();await ready()
+  await key('q')
+  assert.equal(await page.locator('#contents [data-item]').count(),4)
+  await page.locator('[data-item="blaster"]').click();await ready()
+  await key('0')
+  assert.equal(await page.evaluate(()=>window.worldForTest().pranks.game.held),null)
+  await key('p')
+  await page.locator('#reset').click();await page.locator('#newGame').click()
+  assert.equal(await balance(),75000)
+  assert.equal(await page.evaluate(()=>window.worldForTest().registration.gearCount),0)
+  console.log('Hidden identities, Arabic words, four items, duck hit, confetti, respawn, saved bag and reset passed')
 }

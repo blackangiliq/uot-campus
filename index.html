@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#171c21"><title>أول يوم بالجامعة | UOT Campus</title>
   <link rel="icon" href="data:,">
 </head>
@@ -41,6 +41,15 @@
     </div>
     <button id="use" hidden><kbd>E</kbd><span></span></button>
     <div id="dragTip"></div>
+    <div id="kitBar" hidden>
+      <button id="gear" aria-label="حقيبة المقالب" title="حقيبة المقالب (Q)">
+        <svg viewBox="0 0 24 24"><path d="M9 6V4q0-2 3-2t3 2v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 2-2 2H6q-2 0-2-2ZM8 21v-6q0-2 2-2h4q2 0 2 2v6M9 9h6"/></svg>
+        <span id="held"></span><kbd>Q</kbd>
+      </button>
+      <output id="ducks" hidden dir="ltr" aria-label="البطّات"></output>
+    </div>
+    <button id="trigger" hidden></button>
+    <div id="hitStar" hidden>✧</div>
   </div>
   <div class="overlay" id="menu" hidden>
     <section>
@@ -72,7 +81,7 @@
         <div class="row floors" id="floors"></div>
         <p id="progress"></p>
       </div>
-      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">الحديقة</button><button data-spawn="3">المدخل</button></div>
+      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">النافورة</button><button data-spawn="13">حديقة الطلبة</button><button data-spawn="3">المدخل</button></div>
     </section>
   </div>
   <div class="overlay" id="roadDeath" role="dialog" aria-modal="true" aria-labelledby="deathTitle" hidden>
@@ -90,6 +99,33 @@
       <div id="talkFooter"></div>
     </section>
   </div>
+  <div class="overlay" id="whisper" role="dialog" aria-modal="true" aria-labelledby="who" hidden>
+    <section>
+      <header><div><small id="aside">بيناتنا</small><h1 id="who"></h1></div><button aria-label="إغلاق" data-close>×</button></header>
+      <p id="reply" aria-live="polite"></p>
+      <form id="say">
+        <label for="word">شنو تگله؟</label>
+        <div><input id="word" name="word" autocomplete="off" maxlength="42" placeholder="اكتب كلمة…" enterkeyhint="send" spellcheck="false" required><button type="submit">احچي</button></div>
+      </form>
+      <div id="offer" hidden>
+        <div id="offerCard"></div>
+        <button id="getItem" class="primary"></button>
+        <small id="credit"></small>
+      </div>
+    </section>
+  </div>
+  <div class="overlay" id="satchel" role="dialog" aria-modal="true" aria-labelledby="bagTitle" hidden>
+    <section>
+      <header><div><small id="found"></small><h1 id="bagTitle">حقيبة المقالب</h1></div><button data-close aria-label="إغلاق">×</button></header>
+      <div id="contents"></div>
+      <p id="howTo"></p>
+      <div id="kitOptions"><button id="holster">أخفي الأداة <kbd>0</kbd></button><button id="rebound" hidden>الطلقة الراجعة</button><button id="again" hidden>جولة بطّ جديدة</button></div>
+      <div id="leaveRound" hidden>
+        <p>راح تطلع شخصيتك من الجولة وترجع للساحة. مشترياتك وتقدّمك يبقون محفوظين.</p>
+        <div class="row"><button id="stay">تراجعت</button><button id="out">إنهاء الجولة</button></div>
+      </div>
+    </section>
+  </div>
   <div class="overlay" id="lesson" hidden>
     <section>
       <header><div><small id="subject"></small><h1>سؤال المحاضرة</h1></div><button aria-label="مغادرة المقعد" data-close>×</button></header>
@@ -100,7 +136,7 @@
   <div class="overlay" id="confirmReset" hidden>
     <section>
       <header><h1>بدء لعبة جديدة</h1><button aria-label="إلغاء" data-close>×</button></header>
-      <p>راح تنمسح معاملة التسجيل والوصل والمشتريات وتقدّم المهام المحفوظ بهذا المتصفح. تريد تبدأ من جديد؟</p>
+      <p>راح تنمسح معاملة التسجيل والوصل والمشتريات والحقيبة وتقدّم المهام المحفوظ بهذا المتصفح. تريد تبدأ من جديد؟</p>
       <div class="row"><button data-close>إلغاء</button><button id="newGame">مسح التقدّم والبدء</button></div>
     </section>
   </div>

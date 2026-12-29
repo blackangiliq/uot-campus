@@ -2,7 +2,7 @@ import {kit,mapped,surface} from './kit.js'
 import {gate} from './layout.js'
 
 // On entering through the arch, walk across the forecourt, then turn right
-// alongside the western classroom block. The café sits inside that bend.
+// alongside the western classroom block. The second garden sits inside that bend.
 export function approachRoad(scene,solid,m){
   const {box,beam,cyl,flat,face,shadow,origin,done}=kit(scene,m)
   const z=gate.z, silver=0x68767a, white=0xeee5d6, green=0x12493f
@@ -23,7 +23,7 @@ export function approachRoad(scene,solid,m){
   }
   const signs=[
     ['كلية علوم الحاسوب','COMPUTER SCIENCE','↑'],
-    ['كافتريا الكلية','CAMPUS CAFÉ','↗'],
+    ['حديقة الطلبة','STUDENT GARDEN','↗'],
     ['البوابة الرئيسية','MAIN GATE','↖']
   ].map(([ar,en,arrow])=>mapped(surface(768,173,(g,w,h)=>{
     g.fillStyle='#164342';g.fillRect(0,0,w,h)

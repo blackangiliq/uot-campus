@@ -138,5 +138,25 @@ export function createAmbience() {
     burst(420,56,.92,.004,.36)
     burst(2700,330,.23,.002,.23)
   }
-  return {resume,mute,update,door,impact}
+  function effect(kind){
+    if(!active())return
+    if(kind==='bomb'){
+      burst(420,55,.85,.007,.6)
+      for(let i=0;i<9;i++)burst(3400,620,.11,.002,.15,i*.038,rand()*1.6-.8)
+    }else if(kind==='blaster'){
+      burst(4400,900,.16,.045,.29)
+      burst(1660,710,.12,.015,.19,.071)
+    }else{
+      burst(2300,220,.32,.004,.15)
+      if(kind==='popper')burst(3250,1210,.15,.026,.25,.052)
+    }
+    const o=ctx.createOscillator(),t=ctx.currentTime
+    const start={duck:420,pistol:990,popper:655,bomb:195,blaster:360}[kind]||340
+    o.frequency.setValueAtTime(start,t)
+    o.frequency.exponentialRampToValueAtTime(kind==='duck'?1370:85,t+.126)
+    o.type=kind==='duck'?'square':'triangle'
+    envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
+    o.start(t);o.stop(t+.16)
+  }
+  return {resume,mute,update,door,impact,effect}
 }

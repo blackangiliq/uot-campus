@@ -13,6 +13,8 @@ import {heading,place,map} from './navigation.js'
 import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
 import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane} from './layout.js'
+import {createPranks} from './pranks.js'
+import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
 
@@ -26,12 +28,17 @@ const spawnPoints=[
   [17.17,22.2,-.965,.172],
   [0,7.87,0,.138],
   [39,gate.z,-Math.PI/2,.086],
-  [11,26.12,Math.PI,.084],
+  [16.75,10.18,0,.044],
   [1.19,31.79,.989,-.245],
   [26.38,sideGate.z+.43,-1.42,.045],
-  [25.72,gate.z,-Math.PI/2,.017]
+  [25.72,gate.z,-Math.PI/2,.017],
+  [8.75,28.38,0,-.24],
+  [.12,14.62,2.02,-.22],
+  [12.85,58.11,2.6,-.23],
+  [22.03,13.04,-.054,-.017],
+  [11.35,28.93,Math.PI,-.12]
 ]
-const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7]])
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
@@ -49,9 +56,10 @@ const dot=new T.Vector3()
 let fallbackTip=false,renderOnce=true
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
-let floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
+let pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
+  pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
   const portrait=window.innerWidth/window.innerHeight<.65
@@ -61,6 +69,7 @@ function spawn(which){
   if(ready)objective()
 }
 function warp(f){
+  pranks?.game.clear()
   setupInside()
   floor=f
   Object.assign(player,{x:0,z:-1.53,yaw:0,pitch:0,jump:0,dy:0,sway:0,ground:f*rise})
@@ -120,11 +129,12 @@ function moveBetweenZones(lastX){
     inside.floor(floor)
     notice('الطابق '+labels[floor])
   }else return
+  pranks.game.clear()
   objective()
 }
 function interaction(){
   if(!active)return
-  if(!indoor())return campusPrompt(player,registration)
+  if(!indoor())return campusPrompt(player,registration)||studentNear(player)
   const r=roomAt(player,floor)
   if(!r)return
   if(r.office){
@@ -133,9 +143,10 @@ function interaction(){
   }else if(player.z<r.z+4.22)return {r,label:(visited.has(r.id)?'مراجعة الدرس':'اجلس للمحاضرة')+' · '+r.id}
 }
 function use(){
-  if(dialog)return
+  if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
+  if(action.student)return pranks.chat(action.student)
   if(action.kind){
     showPanel('campusTalk')
     talk(action.kind,registration,()=>closePanel(),notice)
@@ -239,14 +250,17 @@ function resolve(list){
     else player.z=o.z+Math.sign(dz||1)*(az+radius)
   }
 }
+function groundAt(p){
+  const {x,z}=p
+  if(indoor())return surfaceHeight(p,floor)
+  if(inCafe(p))return .038
+  if(x>27&&x<51)return x>38.15&&x<39.85?.03:-.12
+  if(Math.abs(x)<3&&z<4.32)return .09
+  if(Math.abs(x)<1.28&&z<13.5)return .06
+  return 0
+}
 function eye(dt,move){
-  const p=player, {x,z}=p
-  let height=0
-  if(indoor())height=surfaceHeight(player,floor)
-  else if(inCafe(p))height=.038
-  else if(x>27&&x<51)height=x>38.15&&x<39.85?.03:-.12
-  else if(Math.abs(x)<3&&z<4.32)height=.09
-  else if(Math.abs(x)<1.28&&z<13.5)height=.06
+  const p=player,{x,z}=p,height=groundAt(p)
   const crouch=key.has('KeyC')&&active
   p.ground=approach(p.ground,height-(crouch?.51:0),13,dt)
   p.walk+=move*3.78
@@ -256,23 +270,31 @@ function eye(dt,move){
   camera.rotation.set(p.pitch,-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }
-function roadAccident(){
+let returnPoint=8
+function roadAccident(cause='traffic'){
   if(dialog||!active)return
-  sound.impact()
+  const crash=cause==='traffic'
+  if(crash)sound.impact()
+  returnPoint=crash?8:0
+  $('roadDeath').classList.toggle('gag',!crash)
+  $('deathTitle').textContent=crash?'توفّيت بحادث سير':cause==='bomb'?'طرت ويّا القصاصات!':'الطلقة رجعت عليك!'
+  $('roadDeath').querySelector('p').textContent=crash?'تقدّمك محفوظ. انتبه للسيارات بالاتجاهين.':'انتهت الجولة · تقدّمك وحقيبتك محفوظين.'
+  $('respawn').firstChild.textContent=crash?'ارجع للرصيف ':'ارجع للساحة '
   $('notice').classList.remove('on')
   showPanel('roadDeath')
   $('respawn').focus({preventScroll:true})
 }
 function respawn(){
   if(dialog!=='roadDeath')return
-  spawn(8)
+  pranks.game.equip(null)
+  spawn(returnPoint)
   play()
-  notice('رجعت للرصيف يم البوابة الرئيسية')
+  notice(returnPoint?'رجعت للرصيف يم البوابة الرئيسية':'رجعت للساحة · أغراضك بالحقيبة')
 }
 let nearRoad=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
-  if(!active){eye(dt,0);return}
+  if(!active||pranks?.game.ending){eye(dt,0);return}
   const x=k('KeyD')-k('KeyA')+stickX
   const z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
   p.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*horizontalGain)*dt
@@ -483,7 +505,7 @@ function inputs(){
   }
   $('newGame').onclick=restart
   function restart(){
-    clearStudy();registration.reset();touring=false
+    clearStudy();registration.reset();pranks.reset();touring=false
     spawn(0);task=0;objective();clearKeys();closePanel(false)
     doorOpen=0;doorWasOpen=false;active=false
     $('launch').hidden=false;document.body.classList.remove('playing','immersive');sound.mute(true)
@@ -524,6 +546,7 @@ function inputs(){
   game.oncontextmenu=e=>e.preventDefault()
   game.onpointerdown=e=>{
     if(dialog||!ready)return
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active)pranks.game.fire()
     if(!active||e.pointerType==='mouse'&&!document.pointerLockElement)play(e.pointerType==='mouse')
     if(e.pointerType!=='mouse'&&!document.pointerLockElement&&aimFinger===null){
       aimFinger={id:e.pointerId,x:e.clientX,y:e.clientY};game.setPointerCapture(e.pointerId)
@@ -542,14 +565,19 @@ function inputs(){
       if(c==='KeyR'||c==='Enter'||c==='Space'){e.preventDefault();respawn()}
       return
     }
-    if(dialog==='desk')return
+    if(dialog==='whisper'||dialog==='satchel'){
+      if(c==='Escape'||(dialog==='satchel'&&c==='KeyQ')){e.preventDefault();closePanel()}
+      return
+    }
+    if(dialog==='desk'||pranks.game.ending)return
     if(c==='Escape'||c==='KeyP'){
       if(dialog)closePanel()
       else showPanel('menu')
       return
     }
     if(dialog==='lesson'||dialog==='confirmReset'||dialog==='campusTalk')return
-    if(c==='KeyE'&&!dialog)return use()
+    if(!dialog&&active&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
+    if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
     if(c==='KeyB'&&!dialog)return openDesk('wallet')
     if(c==='KeyM'){
       if(dialog==='mapScreen')closePanel()
@@ -610,7 +638,10 @@ function tick(now){
     }
     hud()
   }
-  renderer.render(indoor()?inside.scene:scene,camera)
+  const world=indoor()?inside.scene:scene
+  if(camera.parent!==world)world.add(camera)
+  if(!dialog)pranks.game.update(dt,elapsed,world)
+  renderer.render(world,camera)
   renderOnce=false
 }
 async function init(){
@@ -643,6 +674,12 @@ async function init(){
     onChange:objective,
     onClose:()=>{dialog=null;if(active)play()}
   })
+  pranks=createPranks({
+    scene,camera,player,sound,notice,mobile,groundAt,student:registration,
+    canPlay:()=>active&&!dialog&&!pranks.game.ending,
+    obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
+    show:showPanel,close:closePanel,onOut:roadAccident
+  })
   inputs()
   animateSite(0,0,player)
   // Capture static campus reflections once, before fitting the entrance glass.
@@ -670,7 +707,7 @@ async function init(){
   if(startPoint)$('startText').textContent='ابدأ التجوّل'
   window.addEventListener('hashchange',()=>{
     const entry=entryLinks.get(location.hash)
-    if(entry===undefined||dialog)return
+    if(entry===undefined||dialog||pranks.game.ending)return
     clearKeys();spawn(entry)
     if(!active)$('startText').textContent='ابدأ التجوّل'
   })

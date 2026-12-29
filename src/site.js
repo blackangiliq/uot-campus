@@ -2,6 +2,8 @@ import * as T from 'three'
 import {kit,surface,mapped,seeded} from './kit.js'
 import {createBotany} from './botany.js'
 import {createPeople} from './people.js'
+import {createSecretPeople} from './secretPeople.js'
+import {secrets} from './secrets.js'
 import {buildGate} from './gate.js'
 import {gate,sideGate,technician} from './layout.js'
 import {cafeteria} from './cafeteria.js'
@@ -33,7 +35,7 @@ export function site(scene,solid,m){
   for(let z=13.9;z<43;z+=7.05)flat(-.81,z,7.64,.045,m.cement,.016,0x645b54)
   hedge(-4.76,5.438,4.38,1.98,.93)
   hedge(5.289,5.31,5.43,1.39,.963)
-  hedge(14.655,5.35,11.95,1.36,.978)
+  hedge(10.21,5.35,2.72,1.36,.978)
   palm(11.83,2.76,10.15)
   palm(19.92,36.1,9.65)
   palm(-2.94,40,8.35)
@@ -58,7 +60,7 @@ export function site(scene,solid,m){
   for(const [a,len] of [[7.13,7.69],[16.6,8.3]])
     box(a,.083,11.02,len,.16,.12,0xcdbeab,m.cement)
   for(const [z,d] of [[13.68,4.71],[21.73,6.93]])box(2.838,.09,z,.115,.17,d,buff,m.cement)
-  for(const [x,w] of [[5.25,5.52],[14.49,12.19]]){
+  for(const [x,w] of [[5.25,5.52],[10.28,3.54]]){
     box(x,.224,6.244,w,.442,.36,0xa67863,m.stone)
     box(x,.47,6.244,w+.09,.094,.495,buff,m.cement)
     solid(x,6.244,w,.5)
@@ -125,6 +127,25 @@ export function site(scene,solid,m){
   hedge(19.11,41.82,.53,10,.72)
   tree(21.36,41.23,8.73,3.24)
   tree(20.26,46.41,9.14,3.08)
+  // Second lawn beyond the covered path. Two gaps in each axis
+  // keep the paths continuous from the little gate to the west wing.
+  flat(11,39,14,14,m.grass,.024)
+  flat(11,39,1.91,14.15,m.grey,.027)
+  flat(11,39,14.15,1.91,m.grey,.028)
+  for(const s of [-1,1])for(const t of [-1,1]){
+    const x=11+s*3.97,z=39+t*3.97
+    hedge(x,39+t*6.81,5.93,.46,.56)
+    hedge(11+s*6.81,z,.46,5.46,.59)
+    for(const edge of [-1,1]){
+      box(x,.078,z+edge*2.954,6.01,.12,.115,0xd5c8ae,m.cement)
+      box(x+edge*2.954,.078,z,.115,.12,5.83,0xd5c8ae,m.cement)
+    }
+    shadow(x,z,4.25,4.15)
+  }
+  tree(6.75,35.04,8.65,3.12)
+  tree(15.54,42.63,8.3,3.12)
+  palm(15.47,35.38,8.7)
+  palm(7.36,43.19,8.53)
   approachRoad(scene,solid,m)
   for(const z of [49.1,54.6,61.5,65.8,70.2]){
     tree(-15.8,z,9.18,3.84)
@@ -133,7 +154,7 @@ export function site(scene,solid,m){
   hedge(-14.57,57.42,.69,20.66,1.36)
   for(const [x,z,h,r] of [[-9.64,49.16,11.2,4.67],[-4.65,47.65,8.78,3.83],[12.96,49.53,9.3,3.68],[4.85,50.21,8.3,3.42],[18.6,65.55,9,3.84],[-8.15,62.5,10,4.01]])tree(x,z,h,r)
   // Bin and seats alongside the garden.
-  for(let x of [4,13.76,20]){
+  for(let x of [4,10.74]){
     cyl(x,.443,6.721,.177,.911,0x303332,m.metal)
     cyl(x,.883,6.721,.189,.11,0x545455,m.metal)
     for(const y of [.106,.82,.95])cyl(x,y,6.721,.19,.018,0x787975,m.metal)
@@ -142,7 +163,7 @@ export function site(scene,solid,m){
     cyl(x,.944,6.721,.142,.012,0x191919)
     solid(x,6.721,.365,.36)
   }
-  for(let [x,z] of [[6.1,10.55],[15.34,10.53],[12.48,25.83]]){
+  for(let [x,z] of [[6.1,10.55],[15.34,10.53],[12.48,25.83],[7.17,37.56],[14.66,40.47],[5.8,31.27],[15.13,31.27]]){
     for(let j=0;j<5;j++)box(x,.5,z-.184+j*.104,1.87,.063,.093,0x9f633b)
     for(let j of [-.72,.72])box(x+j,.244,z,.072,.49,.42,0x474440)
     shadow(x,z,3.46,1.52);solid(x,z,1.91,.49)
@@ -176,7 +197,7 @@ export function site(scene,solid,m){
   people.stand(6.38,7.664,-.94,1);people.stand(5.54,8.42,2.287,0)
   people.walk([[22.52,8.52],[8.55,8.52]],1.19,3,.76)
   people.walk([[-1.586,10.53],[-1.586,29.862]],1.22,2,.17)
-  people.walk([[1.33,16.23],[1.33,26.76],[20.71,26.76],[20.71,27.65],[.5,27.65],[.5,16.23]],1.028,4,.32)
+  people.walk([[1.33,16.23],[1.33,26.76],[5.96,26.76],[5.96,27.65],[.5,27.65],[.5,16.23]],1.028,4,.32)
   people.walk([[25.54,36.4],[25.54,-11.13]],1.265,5,.2)
   people.walk([[26.35,3.65],[26.35,42.6]],1.42,0,.15)
   people.walk([[53,45.8],[53,-18.8]],1.26,1,.37)
@@ -193,6 +214,8 @@ export function site(scene,solid,m){
   ])
   const blob=new T.MeshBasicMaterial({map:m.ao.map,transparent:true,opacity:.74,depthWrite:false})
   const geometry=new T.PlaneGeometry(1.39,.89)
+  const students=createSecretPeople(scene,secrets)
+  for(const s of secrets)solid(s.x,s.z,.44,.42)
   const feet=scene.children.filter(o=>o.isSkinnedMesh).map(person=>{
     const shade=new T.Mesh(geometry,blob)
     shade.rotation.x=-Math.PI/2;scene.add(shade)
@@ -202,7 +225,7 @@ export function site(scene,solid,m){
     cafeUpdate(t,player)
     tech.model.visible=!player||Math.hypot(player.x-technician.x,player.z-technician.z)<35
     if(tech.model.visible)tech.update(t)
-    visitors(t)
+    students(t);visitors(t)
     animateWater(t,dt)
     people.update(t,dt)
     for(const {person,shade} of feet){

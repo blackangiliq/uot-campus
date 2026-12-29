@@ -19,7 +19,7 @@
 #talkFooter:empty{display:none}
 body:has(#campusTalk:not([hidden])) #hud,body:has(#roadDeath:not([hidden])) #hud{visibility:hidden}
 #mapScreen .destinations button[data-spawn="6"]{color:#ffb687}
-#mapScreen .destinations{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#mapScreen .destinations{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #mapScreen .destinations button{white-space:nowrap;font-size:14px;padding:7px 3px}
 #mapScreen .destinations button[data-spawn="5"]{color:var(--gold)}
 #mapScreen #bigMap{max-height:calc(95dvh - 325px)}

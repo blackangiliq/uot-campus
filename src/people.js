@@ -20,27 +20,64 @@ const clothes = [
   [0x576444, 0x344253, 0xaf714d, 0x271d19, 0xeae5dc, 1.021],
   [0xeeeae0, 0x434957, 0xbb805e, 0x211b1b, 0x3c2f2d, .998],
   [0xe1afa5, 0x403941, 0xe0ac91, 0x17243a, 0xeae5dc, .931],
-  [0x212325, 0x343641, 0xad7353, 0x191615, 0xeae5dc, 1.015]
+  [0x212325, 0x343641, 0xad7353, 0x191615, 0xeae5dc, 1.015],
+  [0x202e49, 0x97b5d1, 0xb87e62, 0x241e20, 0xeae5dc, 1.012],
+  [0x202e49, 0x98b8d8, 0xe4a383, 0xb3b0bd, 0xeae5dc, .954],
+  [0xdc3336, 0x233248, 0xbc835c, 0x37251e, 0xeae5dc, .984],
+  [0x202e49, 0x91aece, 0x97553a, 0x24191a, 0xeae5dc, 1.018]
 ]
-const veiled = [3,4,9,13]
+const karrar=15, taiba=16, hoodie=17, ahmed=18
+export const studentLooks = Object.freeze({karrar,taiba,hoodie,ahmed})
+const veiled = [3,4,9,13,taiba]
 const feminine = style => veiled.includes(style) || style===10
 const geometries = new Map()
 let sharedMaterial
-// One 1024px atlas for the whole campus. Draw in millimetres relative to
-// the eye line. The final tile contains neutral white for tinted clothing.
+// One atlas for the whole campus. Draw in millimetres relative to
+// the eye line. The final tile holds the class sweater design and a small
+// white swatch for all vertex-tinted garments.
+const atlasRows=Math.ceil((clothes.length+1)/4)
+function classEmblem(g){
+  g.save()
+  g.translate(768,(atlasRows-1)*256)
+  g.fillStyle='#202e49';g.fillRect(0,0,256,256)
+  g.fillStyle='#fff';g.fillRect(0,0,12,12)
+  g.fillStyle='#fcf9f4'
+  function polygon(points){
+    g.beginPath()
+    for(const [x,y] of points)g.lineTo(x,y)
+    g.closePath();g.fill()
+  }
+  polygon([[72,86],[82,76],[115,76],[125,86],[125,103],[108,103],
+    [108,92],[89,92],[89,139],[108,139],[108,128],[125,128],
+    [125,145],[115,155],[82,155],[72,145]])
+  polygon([[131,86],[141,76],[174,76],[184,86],[184,102],[167,102],
+    [167,92],[148,92],[148,107],[174,107],[184,117],[184,145],
+    [174,155],[141,155],[131,145],[131,129],[148,129],[148,139],
+    [167,139],[167,123],[141,123],[131,113]])
+  // Tilted mortarboard and tassel above the C.
+  polygon([[56,64],[86,43],[118,44],[89,62]])
+  polygon([[72,66],[90,64],[105,55],[109,72],[87,72],[76,80]])
+  polygon([[59,64],[62,64],[62,83],[65,95],[56,95],[59,83]])
+  g.textAlign='center'
+  g.font='900 19px Arial';g.fillText('COMPUTER SCIENCE',128,178,212)
+  g.font='bold 11px Arial';g.fillText('UNIVERSITY OF TECHNOLOGY',128,193,166)
+  g.fillRect(23,188,18,2);g.fillRect(215,188,18,2)
+  g.font='bold 10px Arial';g.fillText('C L A S S   O F   2 0 2 7',128,207)
+  g.restore()
+}
 function characterMaterial(){
   if(sharedMaterial) return sharedMaterial
   const c=document.createElement('canvas')
-  c.width=c.height=1024
+  c.width=1024;c.height=256*atlasRows
   const g=c.getContext('2d')
-  g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)
   clothes.forEach(([, ,skin],style)=>{
     g.save()
     g.translate((style%4)*256+128,Math.floor(style/4)*256+128)
     g.fillStyle='#'+skin.toString(16);g.fillRect(-128,-128,256,256)
     const warm=feminine(style), elder=style>=6&&style<=8
-    const beard=[1,5,11,14].includes(style)
-    const brown=warm?'#432721':'#392820'
+    const beard=[1,5,11,14,karrar,ahmed].includes(style)
+    const brown=style===karrar?'#2c1e1c':warm?'#432721':'#392820'
     function glow(x,y,w,h,color){
       g.save();g.translate(x,y);g.scale(w,h)
       const grad=g.createRadialGradient(0,0,0,0,0,1)
@@ -52,9 +89,9 @@ function characterMaterial(){
       g.lineWidth=width;g.strokeStyle=color;g.stroke()
     }
     g.lineCap='round'
-    glow(0,-36,85,75,'#ffd6aa50')
+    glow(0,-36,85,75,style===ahmed?'#f2b18923':'#ffd6aa50')
     glow(0,74,86,40,'#61250d50')
-    glow(0,82,18,12,'#f5b18964')
+    glow(0,82,18,12,style===ahmed?'#e0a58333':'#f5b18964')
     for(const s of [-1,1]){
       g.save();g.scale(s,1)
       glow(39,23,41,22,warm?'#b2414360':'#b8553538')
@@ -89,7 +126,7 @@ function characterMaterial(){
       if(elder) arc(17,33,26,42,29,63,'#6f362855',1.7)
       if(beard){
         const shadow=g.createLinearGradient(0,28,0,96)
-        shadow.addColorStop(0,'#271a1500');shadow.addColorStop(1,'#231a17ed')
+        shadow.addColorStop(0,'#271a1500');shadow.addColorStop(1,style===ahmed?'#261517ac':'#231a17ed')
         g.fillStyle=shadow;g.beginPath();g.moveTo(80,-14)
         g.quadraticCurveTo(58,40,34,46);g.quadraticCurveTo(29,72,-1,71)
         g.lineTo(-1,104);g.lineTo(100,105);g.fill()
@@ -97,9 +134,24 @@ function characterMaterial(){
       g.restore()
     }
     if(elder)for(let i=0;i<2;i++)arc(-30,-40-i*6,0,-36-i*6,30,-40-i*6,'#7e473827',1)
-    const smile=warm?4:style%5
-    arc(-21,60-smile,0,68,21,60-smile,warm?'#a94245':'#985442',warm?6:4)
-    arc(-21,60-smile,0,62,21,60-smile,'#68362d',2.3)
+    if(style===ahmed||style===taiba){
+      // Open smile with a curved upper row of teeth.
+      const w=style===ahmed?29:24
+      g.fillStyle=warm?'#aa524f':'#804537'
+      g.beginPath();g.moveTo(-w-3,52);g.quadraticCurveTo(0,53,w+3,52)
+      g.quadraticCurveTo(0,89,-w-3,52);g.fill()
+      g.fillStyle='#3e1d1b'
+      g.beginPath();g.moveTo(-w,54);g.quadraticCurveTo(0,59,w,54)
+      g.quadraticCurveTo(0,79,-w,54);g.fill()
+      g.fillStyle='#fff4e1'
+      g.beginPath();g.moveTo(-w+4,55);g.quadraticCurveTo(0,58,w-4,55)
+      g.quadraticCurveTo(0,69,-w+4,55);g.fill()
+      if(style===ahmed)arc(-44,47,-36,48,-31,58,'#603225',1.3)
+    }else{
+      const smile=warm?4:style%5
+      arc(-21,60-smile,0,68,21,60-smile,warm?'#a94245':'#985442',warm?6:4)
+      arc(-21,60-smile,0,62,21,60-smile,'#68362d',2.3)
+    }
     if(beard||style===7||style===12){
       for(const s of [-1,1]){
         arc(2*s,51,15*s,50,24*s,56,style===7?'#553e34':brown,5)
@@ -108,6 +160,7 @@ function characterMaterial(){
     }
     g.restore()
   })
+  classEmblem(g)
   const map=new THREE.CanvasTexture(c)
   map.colorSpace=THREE.SRGBColorSpace
   sharedMaterial=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:.82})
@@ -119,8 +172,10 @@ function buildStudent(style, material) {
   const [shirt, pants, skin, hair, shoe, scale] = clothes[style]
   const scarf = veiled.includes(style), woman = feminine(style)
   const suit = style>=6 && style<=10
-  const tee = style===11 || style===14
-  const long = scarf || style === 5 || suit
+  const cs = style===karrar || style===taiba || style===ahmed
+  const jacket = style===karrar || style===hoodie || style===ahmed
+  const tee = style===11 || style===14 || jacket
+  const long = scarf || style === 5 || suit || jacket
   const bag = style === 1 || style === 5
   const positions = [], colours = [], weights = [], joints = [], faces = [], uvs = []
   const bones = []
@@ -155,7 +210,7 @@ function buildStudent(style, material) {
   const rgb = new THREE.Color()
   // Each row describes a cross-section [height, half-width, half-depth, z, x, shade].
   // The joint may be a function returning the two bones and their blend.
-  function form(bone, colour, rows, sides = 12, alter, portrait=false) {
+  function form(bone, colour, rows, sides = 12, alter, portrait=false, emblem=false) {
     const base = positions.length / 3
     rgb.setHex(colour)
     rows.forEach(([y, w, d, z = 0, x = 0, shade = 1], i) => {
@@ -170,8 +225,14 @@ function buildStudent(style, material) {
           const u=clamp((angle>PI?angle-TAU:angle)*.32+.5,.05,.95)
           // The seam falls beneath the hair at the back of the neck.
           const v=cos(angle)<-.86?.06:clamp(.5+(1.623-p[1])/.256,.05,.95)
-          uvs.push((style%4+u)/4,1-(Math.floor(style/4)+v)/4)
-        } else uvs.push(.875,.125)
+          uvs.push((style%4+u)/4,1-(Math.floor(style/4)+v)/atlasRows)
+        } else if(emblem){
+          const angle=t>PI?t-TAU:t
+          const u=clamp(.5+angle*.49,.06,.94)
+          // Pin the UV seam to a plain strip across the back of the shirt.
+          const v=Math.abs(angle)>2?.06:clamp((1.401-y)/.36,.06,.94)
+          uvs.push((3+u)/4,(1-v)/atlasRows)
+        } else uvs.push(774/1024,250/(256*atlasRows))
         const drape = scarf && bone === trunk && y < .88
         joints.push(a.num, drape ? limbs[Number(p[0]>0)].thigh.num : b.num, 0, 0)
         const f = drape ? clamp((.88-y)*9) * clamp(Math.abs(p[0])*14) : mix
@@ -215,7 +276,7 @@ function buildStudent(style, material) {
     const x = .097*s
     const leg = y => y > .785 ? [thigh, hip, clamp((y-.785)/.18)]
       : [calf, thigh, clamp((y-.426)/.15)]
-    const wide = scarf ? .011 : 0
+    const wide = style===taiba ? .018 : scarf ? .011 : cs ? .01 : 0
     form(leg, pants, [
       [.088,.067+wide,.075,.002,x,.65], [.117,.072+wide,.089,.002,x],
       [.133,.065+wide,.074,.001,x,.75], [.171,.066+wide,.078,-.005,x],
@@ -269,6 +330,16 @@ function buildStudent(style, material) {
         [tip+.018,.01,.008,z,a-.004*s],[.798,.013,.01,z,a]],6)
     }
     oval(arm, skin, .239*s,.805,.04, .014,.033,.015)
+    if(jacket || style===taiba){
+      form(arm,cs?0x18243c:0xa71e2c,[[.85,.038,.045,0,a],[.909,.043,.049,0,a]])
+      if(s===1&&(style===karrar||style===taiba)){
+        const metal=style===karrar?0xc8cad4:0xe8c990
+        form(arm,metal,[[.839,.035,.041,0,a],[.866,.039,.044,0,a]])
+        oval(arm,metal,a+.032,.852,.016,.012,.026,.027)
+        oval(arm,0x242332,a+.041,.852,.016,.007,.02,.021)
+        oval(arm,metal,a+.047,.855,.016,.003,.01,.002)
+      }
+    }
     if(suit){
       form(arm,0xeeeae1,[[.846,.035,.039,0,a],[.87,.036,.042,0,a]],10)
       for(let i=0;i<3;i++)oval(arm,0x393539,a+.037*s,.874+.017*i,-.007,.003,.005,.005,6)
@@ -287,7 +358,7 @@ function buildStudent(style, material) {
       oval(hip,0x918474,0,.982,.117,.026,.016,.004)
     }
   }
-  form(trunk, shirt, [
+  form(trunk, cs?0xffffff:shirt, [
     ...(suit ? [[.855,.193,.145,.004,0,.75],[.88,.193,.145,.004],[.966,.182,.123,.004]] :
       scarf ? [[.735,.211,.162,.004,0,.77],[.835,.202,.156],[.91,.191,.133]] :
       tee ? [[.915,.181,.138,0,0,.86],[.966,.179,.13]] : []),
@@ -295,10 +366,10 @@ function buildStudent(style, material) {
     [1.068,.17,.12,0,0,.89],[1.155,.166,.116],
     [1.301,.192,.126,.005], [1.404,.218,.118],
     [1.449,.202,.099],[1.488,.089,.08,.004]
-  ],16)
+  ],cs?24:16,undefined,false,cs)
   form(neck, skin, [[1.435,.068,.069],[1.529,.058,.061,0,0,.63],[1.596,.066,.069]])
   const inset = style===8 ? 0x23242e : style===7 ? 0xf0dbbe : 0xf5f3ed
-  if(!scarf)form(chest, suit?inset:shirt, [[1.456,.084,.091],[tee?1.476:1.51,.079,.081]],16)
+  if(!scarf&&!cs)form(chest, suit?inset:shirt, [[1.456,.084,.091],[tee?1.476:1.51,.079,.081]],16)
   if (suit) {
     const trim = new THREE.Color(shirt).multiplyScalar(1.37).getHex()
     const tie = style===6 ? 0x163855 : style===7 ? 0xb88860 : 0xbac0cd
@@ -347,6 +418,35 @@ function buildStudent(style, material) {
           [1.301,.194,.128,.005],[1.404,.22,.12,0],[1.449,.204,.101,0],[1.481,.09,.082,.004]]
         form(trunk,0x85796e,line.map(([y,w,d,z])=>[y,.001,.001,d*cos(t)+z,w*sin(t)]),4)
       }
+    }
+  } else if(cs){
+    // White button-down collar and ribbed navy crew neckline.
+    form(chest,0xf7f7fc,[[1.43,.066,.087,.015],[1.48,.084,.079,.011],
+      [1.514,.067,.068,.002,0,.83]],16)
+    form(chest,0x17233b,[[1.415,.103,.114,.004],[1.449,.108,.109]],16,
+      (p,t)=>{p[1]+=.017*(1-Math.max(0,cos(t)))})
+    oval(chest,0xe6d1ac,0,1.478,.094,.005,.005,.004)
+    for(const s of [-1,1]){
+      form(chest,0xfffbfa,[[1.394,.002,.004,.121,.086*s,.92],
+        [1.449,.031,.012,.099,.07*s],[1.483,.041,.014,.081,.043*s],
+        [1.514,.019,.009,.052,.047*s]],8,(p,t)=>{p[2]-=.022*s*sin(t)})
+    }
+    if(!scarf)form(hip,0x19263f,[[.894,.183,.14],[.937,.185,.138]],16)
+  } else if(style===hoodie){
+    // Folded hood behind the neck, drawstrings and pouch pocket.
+    form(chest,0xb31f2d,[[1.242,.056,.033,-.115],[1.346,.137,.058,-.113],
+      [1.439,.16,.073,-.081],[1.506,.122,.071,-.058],[1.522,.088,.051,-.054]],16)
+    form(chest,shirt,[[1.404,.072,.087,.024],[1.451,.149,.122,.008],
+      [1.503,.128,.106,-.008],[1.516,.074,.07,-.008]],16,
+      (p,t)=>{p[1]-=.054*Math.max(0,cos(t))**3})
+    form(trunk,0xb82430,[[.954,.127,.037,.106],[1.013,.13,.043,.096],
+      [1.113,.074,.023,.108],[1.136,.07,.021,.105]],12)
+    form(hip,0xa71e2c,[[.909,.178,.139],[.947,.183,.14]],16)
+    for(const s of [-1,1]){
+      const tip=1.258+.025*s
+      oval(chest,0x84202b,.043*s,1.421,.129,.009,.009,.005)
+      piping(chest,0xfff0df,[[.043*s,1.423,.132],[.047*s,1.333,.14],[.042*s,tip,.14]],.004)
+      form(chest,0x282533,[[tip-.02,.005,.005,.14,.042*s],[tip,.005,.005,.14,.042*s]],6)
     }
   } else if(style===13){
     for(const s of [-1,1]) for(let i=0;i<4;i++){
@@ -415,9 +515,26 @@ function buildStudent(style, material) {
   },true)
   if(!scarf) for(const s of [-1,1]){
     oval(head,skin,.082*s,1.603,.002,.014,.028,.016)
-    oval(head,0x965839,.092*s,1.605,.004,.004,.016,.011)
+    oval(head,style===ahmed?0x533126:0x965839,.092*s,1.605,.004,.004,.016,.011)
   }
-  if([8,10,11,14].includes(style)){
+  if(style===ahmed){
+    // Thin gold frame with dark lenses, sweeping from the bridge to the temples.
+    const brass=0xe1b874
+    piping(head,brass,[[-.011,1.63,.126],[0,1.637,.127],[.011,1.63,.126]],.0017)
+    for(const s of [-1,1]){
+      const rim=[[.01,1.633,.126],[.019,1.638,.124],[.054,1.637,.112],
+        [.069,1.632,.102],[.067,1.609,.103],[.058,1.601,.109],
+        [.028,1.601,.121],[.014,1.608,.125],[.01,1.633,.126]]
+      form(head,0x171824,[[1.601,.015,.004,.114,.043*s,.5],
+        [1.608,.026,.005,.114,.04*s],[1.632,.029,.005,.114,.039*s],
+        [1.638,.018,.004,.116,.037*s,1.7]],12,
+        (p,t,i,w)=>{p[2]-=.39*w*sin(t)*s})
+      piping(head,brass,rim.map(([x,y,z])=>[x*s,y,z]),.0014)
+      piping(head,brass,[[.068*s,1.628,.104],[.081*s,1.627,.072]],.0031)
+      piping(head,0x211a1a,[[.081*s,1.627,.072],[.089*s,1.62,.004]],.0024)
+      piping(head,0x454558,[[.018*s,1.631,.126],[.031*s,1.633,.123]],.0014)
+    }
+  }else if([8,10,11,14].includes(style)){
     const tint=style===8?0x634f3d:0x241f24
     const rim=style===8?.0013:.0021
     piping(head,tint,[[-.013,1.63,.12],[0,1.633,.121],[.013,1.63,.12]],rim)
@@ -442,8 +559,20 @@ function buildStudent(style, material) {
       if(i<3) p[1] += Math.pow(Math.max(0,cos(t)),4) * [.209,.15,.069][i]
       p[2]+=.0027*cos(9*t+i*.76)
     })
-    const tail=style===13 || style===9
-    form(neck,hair,[
+    if(style===taiba){
+      // Narrow folds tucked under the chin and swept over the left shoulder.
+      form(neck,hair,[[1.457,.096,.056,.067,.063,.79],
+        [1.483,.137,.062,.057,.056],[1.51,.121,.08,.041,.028],
+        [1.533,.093,.104,.012,0,.78],[1.555,.084,.106,.003]],20,
+        (p,t,i)=>{p[1]-=.029*sin(t)+.008*sin(3*t+i*.22)})
+      for(let i=0;i<3;i++){
+        piping(chest,i===1?0x9b98aa:0xcac6d3,
+          [[-.052,1.505+i*.011,.104],[-.01,1.473+i*.015,.117],
+            [.081,1.448+i*.016,.126],[.173,1.432+i*.013,.086]],.006)
+      }
+    }else{
+      const tail=style===13 || style===9
+      form(neck,hair,[
       ...(tail?[[1.065,.041,.019,.128,-.074,.77],[1.213,.04,.025,.145,-.067]]:[]),
       [1.31,.028,.024,.14,tail?-.059:.046,.75],[1.397,.143,.137,.03],
       [1.455,.158,.14,.017],[1.488,.121,.114,.004,0,.78],
@@ -451,11 +580,22 @@ function buildStudent(style, material) {
     ],20,(p,t,i) => {
       p[2]+=.006*sin(6*t+i*.49)
       p[1] += i < 4 ? .025 * sin(2*t) : -.013*cos(t)
+      })
+    }
+  } else if(style===ahmed){
+    // Close-cropped hair with a high fade and a short goatee.
+    form(head,0x53302b,[[1.625,.083,.097,-.002,0,1.95],
+      [1.66,.085,.103,-.002,0,1.25],[1.696,.082,.096,0,0,.58],
+      [1.723,.068,.076,0,0,.45],[1.74,.048,.055,0,0,.31],
+      [1.746,.019,.024,0,0,.25]],28,(p,t,i)=>{
+      if(i<3)p[1]+=Math.max(0,cos(t))*[.068,.046,.016][i]
     })
+    form(head,hair,[[1.507,.024,.023,.067],[1.518,.038,.033,.066],
+      [1.532,.046,.034,.067],[1.541,.037,.024,.08]],16)
   } else {
-    const fade=style===11 || style===14
+    const fade=style===11 || style===14 || style===karrar
     const comb=style===6||style===8
-    const curls=style===1||style===12
+    const curls=style===1||style===12||style===karrar
     form(head,hair, [
       [fade?1.595:1.565,.065,.081,-.007,0,fade?2.8:.72],[1.623,.086,.107,-.004,0,fade?2:1],
       [1.67,.09,.112,-.003],[1.725,.082,.101],
@@ -507,7 +647,7 @@ function buildStudent(style, material) {
         })
       }
     }
-    if(style===1 || style===5 || style===11 || style===14) {
+    if(style===1 || style===5 || style===11 || style===14 || style===karrar) {
       form(head,hair,[[1.509,.039,.04,.062],[1.525,.056,.066,.043],
         [1.55,.069,.081,.029],[1.593,.079,.077,.01]],18,(p,t,i) => {
         if(i===3) p[1]-=.05*Math.max(0,cos(t))
@@ -639,6 +779,11 @@ function pose(person,time) {
     upper.rotation.z = s*(.032 + .018*sin(idle))
     arm.rotation.x = -.19+.12*f-(1-motion)*(.12+.08*sin(idle*.93)) - talk*(1+.15*sin(idle*2.5))
     arm.rotation.z = s*(-.075+.02*sin(idle))
+    if(person.style===taiba&&!route){
+      const lift=.02*sin(idle)+.05*gesture
+      upper.rotation.set(-.215-lift,0,.022*s)
+      arm.rotation.set(-.55-.112*s,-.05*s,-.89*s)
+    }
   }
 }
 
@@ -650,7 +795,7 @@ export function createPeople(scene) {
     person.mesh.position.set(x,0,z)
     person.mesh.rotation.y = yaw
     const phase = people.length * .618 + style*.23
-    Object.assign(person,{route,speed,phase,offset})
+    Object.assign(person,{route,speed,phase,offset,style})
     people.push(person)
     scene.add(person.mesh)
     pose(person,0)

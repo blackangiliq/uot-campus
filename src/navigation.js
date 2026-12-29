@@ -30,6 +30,7 @@ export function place({x,z}){
   if(Math.abs(x-sideGate.x)<2.65&&Math.abs(z-sideGate.z)<2)return 'الباب الجانبي'
   if(Math.abs(x-39)<.9&&Math.abs(z-gate.z)<2)return 'ممرّ المشاة'
   if(inCafe({x,z}))return 'كافتريا الكلية'
+  if(x>3.86&&x<18.14&&z>31.83&&z<46.15)return 'حديقة الطلبة'
   if(x<24&&z>51)return 'ساحة البوابة'
   if(Math.hypot(x-technician.x,z-technician.z)<2.4)return 'موظف الصيانة'
   if(x>=24)return x>=27?'الشارع الرئيسي':'رصيف الجامعة'
@@ -65,15 +66,18 @@ export function map(player,target,large=false,route=[]){
   rect(-14,53.34,38,8.54,'#94948b')
   rect(-2.45,gate.z-2.36,26.45,4.71,'#b5afa1')
   for(const start of [27.1,40.01])for(let i=0;i<11;i++)rect(start+i*.97,gate.z-1.72,.48,3.44,'#dadbd3')
-  rect(4,32,14,14,'#d6cec2')
-  rect(4.22,32.22,13.56,13.56,'#376b63')
-  rect(9.75,31.84,2.5,.63,'#b7e1c4');rect(3.84,36.75,.63,2.5,'#b7e1c4')
-  rect(7.04,41.62,7.93,.82,'#ffe1a5')
-  for(const [x,z] of [[7,35],[15.36,35],[5.91,40.92],[16.32,40.92],[5.92,44.17],[16.32,44.17]])rect(x-.7,z-.41,1.4,.82,'#aea98b')
+  rect(4,32,14,14,'#455e49')
+  rect(4.45,32.45,13.1,13.1,'#719062')
+  rect(10,32,2,14,'#b5afa1');rect(4,38,14,2,'#b5afa1')
+  for(const x of [7.15,15.35])for(const z of [35.21,43.2])circle(x,z,1.65,'#3a5d42')
+  rect(12.7,.5,8,6.64,'#dddbc2')
+  rect(12.9,.7,7.6,6.24,'#237569')
+  rect(15.5,6.8,2.5,.54,'#b7e1c4')
+  rect(13.1,2.36,7.2,.79,'#ffe1a5')
   circle(technician.x,technician.z,.68,'#1f3539')
   circle(technician.x,technician.z,.47,'#ff9c4d')
   if(!large){
-    g.save();g.translate(11,37.4);g.rotate(player.yaw)
+    g.save();g.translate(16.7,4.8);g.rotate(player.yaw)
     g.fillStyle='#fff9dd';g.font='700 3.4px Vazirmatn,Arial';g.textAlign='center'
     g.fillText('الكافتريا',0,0,12.9);g.restore()
   }
@@ -105,7 +109,7 @@ export function map(player,target,large=false,route=[]){
   }
   if(large){
     g.textAlign='center';g.fillStyle='#fff';g.font='700 2.18px Vazirmatn,Arial'
-    for(let [text,x,z] of [['كلية علوم الحاسوب',-4,-11],['الحديقة',14.69,15],['الجناح الغربي',-12.7,20],['المدخل',0,.04],['الشارع الرئيسي',32.5,15],['الباب الجانبي',21.66,29.85],['الكافتريا',11,38.3],['الصيانة',2.53,29.34],['البوابة الرئيسية',17.4,56.29],['الملعب',6,67.28]]){
+    for(let [text,x,z] of [['كلية علوم الحاسوب',-4,-11],['الحديقة',14.69,15],['الجناح الغربي',-12.7,20],['المدخل',0,.04],['الشارع الرئيسي',32.5,15],['الباب الجانبي',21.66,29.85],['الكافتريا',16.7,5.71],['حديقة الطلبة',11,39.74],['الصيانة',2.53,29.34],['البوابة الرئيسية',17.4,56.29],['الملعب',6,67.28]]){
       g.save();g.translate(x,z);if(x>30)g.rotate(-Math.PI/2)
       g.shadowColor='#10151a';g.shadowBlur=4;g.fillText(text,0,0);g.restore()
     }

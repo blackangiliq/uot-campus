@@ -1,4 +1,5 @@
 import './registration.css'
+import {findItem} from './secrets.js'
 
 const tracks = [
   { id: 'software', label: 'البرمجيات', room: '101' },
@@ -13,8 +14,9 @@ const total = fees.reduce((sum, [, price]) => sum + price, 0)
 const amount = value => value.toLocaleString('en-US') + ' د.ع'
 const storageKey = 'uot-campus.registration.v1'
 const stages = ['register', 'pay', 'collect', 'return', 'enrolled']
-const empty = () => ({ state: 'register', id: '', docs: [], serial: '', paidAt: 0, cafeSpent: 0, tea: 'idle' })
+const empty = () => ({ state: 'register', id: '', docs: [], serial: '', paidAt: 0, cafeSpent: 0, tea: 'idle', gear: [] })
 
+const gearCost = gear => gear.reduce((sum,item) => sum+findItem(item).price,0)
 function restore() {
   try {
     const data = JSON.parse(localStorage.getItem(storageKey))
@@ -27,7 +29,9 @@ function restore() {
     const cafeSpent = Number.isInteger(data.cafeSpent) && data.cafeSpent >= 0 &&
       data.cafeSpent <= initialBalance-total ? data.cafeSpent : 0
     const tea = ['ordered','carrying','finished'].includes(data.tea) ? data.tea : 'idle'
-    return { state, id, docs: [...new Set(docs)], serial: state === 'register' ? '' : serial, paidAt, cafeSpent, tea }
+    const gear = Array.isArray(data.gear) ? [...new Set(data.gear.filter(findItem))] : []
+    if (gearCost(gear)+cafeSpent>initialBalance-total) gear.length=0
+    return { state, id, gear, docs: [...new Set(docs)], serial: state === 'register' ? '' : serial, paidAt, cafeSpent, tea }
   } catch { return empty() }
 }
 
@@ -92,7 +96,7 @@ export function createRegistration({ onClose, onChange } = {}) {
   let viewingReceipt = false
   const course = () => data.state === 'register' ? null : tracks.find(item => item.id === data.id)
   const hasReceipt = () => ['return', 'enrolled'].includes(data.state)
-  const balance = () => initialBalance - data.cafeSpent - (data.state === 'collect' || hasReceipt() ? total : 0)
+  const balance = () => initialBalance - data.cafeSpent - gearCost(data.gear) - (data.state === 'collect' || hasReceipt() ? total : 0)
   function save() {
     try { localStorage.setItem(storageKey, JSON.stringify(data)) } catch { /* Allow session-only play. */ }
   }
@@ -265,8 +269,18 @@ export function createRegistration({ onClose, onChange } = {}) {
       advance('register')
     },
     get balance() { return balance() },
-    get cafeCredit() { return initialBalance-total-data.cafeSpent },
-    get hasExtras() { return data.cafeSpent>0||data.tea!=='idle' },
+    get cafeCredit() { return initialBalance-total-data.cafeSpent-gearCost(data.gear) },
+    owns(item) { return data.gear.includes(item) },
+    get gearCount() { return data.gear.length },
+    buy(item) {
+      const offer=findItem(item)
+      if(!offer || this.owns(item) || offer.price>this.cafeCredit)return false
+      data.gear.push(item)
+      save()
+      onChange?.()
+      return true
+    },
+    get hasExtras() { return data.gear.length>0||data.cafeSpent>0||data.tea!=='idle' },
     spend(price) {
       if (![500,1000,1500].includes(price)||price>this.cafeCredit) return false
       data.cafeSpent += price
