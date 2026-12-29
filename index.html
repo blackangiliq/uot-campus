@@ -20,6 +20,11 @@
       <button id="volume" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15 9q3 3 0 6m2.7-9q6 6 0 12"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
       <button id="fullscreen" title="ملء الشاشة (F)" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M4 9V5q0-1 1-1h4m6 0h4q1 0 1 1v4m0 6v4q0 1-1 1h-4m-6 0H5q-1 0-1-1v-4"/></svg></button>
     </div>
+    <aside id="musicCard" hidden>
+      <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div><strong>يوسف · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
+      <i id="songLine"></i>
+    </aside>
     <div id="aim"></div>
     <div id="beacon"><span><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23C9 19 4 14 4 9a8 8 0 1 1 16 0c0 5-5 10-8 14M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></span><b></b></div>
     <div id="notice" role="status"></div>
@@ -81,7 +86,7 @@
         <div class="row floors" id="floors"></div>
         <p id="progress"></p>
       </div>
-      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">النافورة</button><button data-spawn="13">حديقة الطلبة</button><button data-spawn="3">المدخل</button></div>
+      <div class="row destinations"><button data-spawn="0">الساحة</button><button data-spawn="1">الشارع</button><button data-spawn="4">البوابة الرئيسية</button><button data-spawn="5">الكافتريا</button><button data-spawn="6">الصيانة</button><button data-spawn="7">الباب الجانبي</button><button data-spawn="2">النافورة</button><button data-spawn="13">حديقة الطلبة</button><button data-spawn="3">المدخل</button><button data-spawn="14">عزف يوسف</button><button data-spawn="15">مرتضى</button><button data-spawn="16">القطط</button></div>
     </section>
   </div>
   <div class="overlay" id="roadDeath" role="dialog" aria-modal="true" aria-labelledby="deathTitle" hidden>
@@ -97,6 +102,17 @@
       <header><div><small id="talkKicker"></small><h1 id="talkTitle"></h1></div><button data-close aria-label="إغلاق">×</button></header>
       <p id="talkLine"></p><div id="talkActions"></div>
       <div id="talkFooter"></div>
+    </section>
+  </div>
+  <div class="overlay" id="terminal" role="dialog" aria-modal="true" aria-labelledby="terminalTitle" hidden>
+    <section>
+      <header><div><small>نادي الحاسوب  /  محاكاة</small><h1 id="terminalTitle"></h1></div><button aria-label="إغلاق" data-close>×</button></header>
+      <p id="terminalText"></p>
+      <div id="circuitPanel" hidden>
+        <div id="circuits" dir="ltr"></div>
+        <output id="moves"></output>
+      </div>
+      <div id="terminalActions"></div>
     </section>
   </div>
   <div class="overlay" id="whisper" role="dialog" aria-modal="true" aria-labelledby="who" hidden>

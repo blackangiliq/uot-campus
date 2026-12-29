@@ -7,7 +7,7 @@ const menu=[['استكان شاي عراقي',500],['قهوة',1000],['لفّة 
 export function campusPrompt(p,student){
   if(Math.hypot(p.x-technician.x,p.z-technician.z)<2.34&&p.z<32)
     return {kind:'technician',label:student.tea==='carrying'?'سلّم الشاي':'احچِ ويا موظف الصيانة'}
-  if(inCafe(p)&&Math.abs(p.x-cafe.x)<1.57&&p.z>3.12&&p.z<4.82)
+  if(inCafe(p)&&Math.abs(p.z-cafe.z)<1.52&&p.x>14.5&&p.x<16.38)
     return {kind:'cafe',label:student.tea==='ordered'?'استلم الشاي من الكاونتر':'اطلب من الكافتريا'}
 }
 export function teaObjective(student){
@@ -41,7 +41,7 @@ export function talk(kind,student,close,notify){
       option('أكيد، هسّه أجيبه',()=>next('ordered','طلب الشاي مدفوع · اتبع المسار الذهبي'),'←',true)
       option('مرّة ثانية',close)
     }else if(student.tea==='ordered'){
-      set('talkLine','امشِ للممر المسقّف يم سياج الشارع باتجاه الكلية. بآخره على إيدك اليسار تلكه الكافتريا.')
+      set('talkLine','كمّل ورا الشجرة بين سياج الشارع وبناية الكلية. بآخر الممر على يسارك ادخل الباب مال الكافتريا.')
       option('تمام',close,'←',true)
       option('إلغاء مهمة الشاي',()=>next('idle','رجعت لمهمتك السابقة'))
     }else if(student.tea==='carrying'){

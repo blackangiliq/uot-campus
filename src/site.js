@@ -35,7 +35,7 @@ export function site(scene,solid,m){
   for(let z=13.9;z<43;z+=7.05)flat(-.81,z,7.64,.045,m.cement,.016,0x645b54)
   hedge(-4.76,5.438,4.38,1.98,.93)
   hedge(5.289,5.31,5.43,1.39,.963)
-  hedge(10.21,5.35,2.72,1.36,.978)
+  hedge(14.655,5.35,11.95,1.36,.978)
   palm(11.83,2.76,10.15)
   palm(19.92,36.1,9.65)
   palm(-2.94,40,8.35)
@@ -47,8 +47,29 @@ export function site(scene,solid,m){
   tree(-2.23,35.5,7.9,3.2)
   tree(-10,5.2,7.4,2.8)
   tree(-2.7,42.25,7.7,3.26)
-  tree(21.88,-12,13.6,4)
-  palm(20.61,-21,10.75)
+  tree(22.95,-10.36,12.62,3.15)
+  palm(22.97,-15.42,10.75)
+  // Actual service access runs past the tree and around the outside
+  // corner of the college, along the inside of the street fence.
+  flat(21.59,-11.51,4.55,23.12,m.grey,.008,0xd1c6b4)
+  for(const step of [19.85,23.22]){
+    flat(step,-11.52,.31,23.05,m.cement,.012,0x9a9281)
+    for(let j=0;j<16;j++)flat(step,-.7-1.44*j,.33,.027,m.cement,.014,0x736b61)
+  }
+  for(const z of [-3.6,-11.64,-17.7]){
+    flat(23.11,z,.45,.61,m.metal,.019,0x444740)
+    for(let j=0;j<9;j++)box(23.11,.027,z+(j-4)*.063,.445,.013,.022,0x8a8a80,m.metal)
+  }
+  box(21.54,1.47,-22.96,4.9,2.94,.21,0xc9b29a,m.cream)
+  box(21.54,2.978,-22.96,5,.11,.37,0xd0c6b7)
+  solid(21.54,-22.96,4.9,.21)
+  for(let j=0;j<2;j++)cyl(19.75+j*.17,1.65,-15.87,.055,3.3,0x968778)
+  // Old wall fixtures and a cable running to the rear service door.
+  for(const z of [-1.62,-8.1,-14.58]){
+    box(19.59,2.68,z,.23,.1,.58,0x646259,m.metal)
+    box(19.61,2.622,z,.19,.042,.53,0xfff8db,m.lit)
+    for(let i=0;i<5;i++)beam([19.51,3.19-.15*Math.sin(i*.628),z-1.63*i],[19.51,3.19-.15*Math.sin((i+1)*.628),z-1.63*(i+1)],.018,0x3b3531)
+  }
   // Garden, with open gaps in the perimeter for the walking route.
   flat(11.84,18.29,17.4,13.84,m.grass,.019)
   hedge(3.35,13.71,1,4.58,.968)
@@ -60,7 +81,7 @@ export function site(scene,solid,m){
   for(const [a,len] of [[7.13,7.69],[16.6,8.3]])
     box(a,.083,11.02,len,.16,.12,0xcdbeab,m.cement)
   for(const [z,d] of [[13.68,4.71],[21.73,6.93]])box(2.838,.09,z,.115,.17,d,buff,m.cement)
-  for(const [x,w] of [[5.25,5.52],[10.28,3.54]]){
+  for(const [x,w] of [[5.25,5.52],[14.49,12.19]]){
     box(x,.224,6.244,w,.442,.36,0xa67863,m.stone)
     box(x,.47,6.244,w+.09,.094,.495,buff,m.cement)
     solid(x,6.244,w,.5)
@@ -154,7 +175,7 @@ export function site(scene,solid,m){
   hedge(-14.57,57.42,.69,20.66,1.36)
   for(const [x,z,h,r] of [[-9.64,49.16,11.2,4.67],[-4.65,47.65,8.78,3.83],[12.96,49.53,9.3,3.68],[4.85,50.21,8.3,3.42],[18.6,65.55,9,3.84],[-8.15,62.5,10,4.01]])tree(x,z,h,r)
   // Bin and seats alongside the garden.
-  for(let x of [4,10.74]){
+  for(let x of [4,13.76,20]){
     cyl(x,.443,6.721,.177,.911,0x303332,m.metal)
     cyl(x,.883,6.721,.189,.11,0x545455,m.metal)
     for(const y of [.106,.82,.95])cyl(x,y,6.721,.19,.018,0x787975,m.metal)
@@ -196,7 +217,7 @@ export function site(scene,solid,m){
   const people=createPeople(scene)
   people.stand(6.38,7.664,-.94,1);people.stand(5.54,8.42,2.287,0)
   people.walk([[22.52,8.52],[8.55,8.52]],1.19,3,.76)
-  people.walk([[-1.586,10.53],[-1.586,29.862]],1.22,2,.17)
+  people.walk([[-1.586,10.53],[-1.586,14.5],[.57,16.83],[.57,18.38],[-1.586,20.55],[-1.586,29.862]],1.22,2,.17)
   people.walk([[1.33,16.23],[1.33,26.76],[5.96,26.76],[5.96,27.65],[.5,27.65],[.5,16.23]],1.028,4,.32)
   people.walk([[25.54,36.4],[25.54,-11.13]],1.265,5,.2)
   people.walk([[26.35,3.65],[26.35,42.6]],1.42,0,.15)

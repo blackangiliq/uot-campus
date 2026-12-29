@@ -808,6 +808,9 @@ export function createPeople(scene) {
       return add(0,0,0,style,route,speed,offset)
     },
     stand(x,z,yaw,style) { return add(x,z,yaw,style) },
+    guided(x,z,yaw,style,place) {
+      return add(x,z,yaw,style,{length:0,place},1.03)
+    },
     update(time) { for(const person of people) pose(person,time) }
   }
 }

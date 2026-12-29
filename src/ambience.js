@@ -1,6 +1,41 @@
-// All sound sources are built locally after a user gesture.
+import guitarFile from './assets/yousef.mp3?inline'
+import catFile from './assets/cat.mp3?inline'
+
+// Both original recordings live in the standalone build. Decode once using
+// the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
+  let guitar,meow,track,volume,pan,cry
+  async function decode(file){
+    const data=await (await fetch(file)).arrayBuffer()
+    return ctx.decodeAudioData(data)
+  }
+  function silence(){
+    if(!track)return
+    const old=track
+    volume.gain.setTargetAtTime(0,ctx.currentTime,.022)
+    old.stop(ctx.currentTime+.1);track=null
+  }
+  function concert(offset,level,direction){
+    if(!active()||!guitar||offset==null||offset>=guitar.duration){silence();return}
+    if(!track){
+      track=ctx.createBufferSource();track.buffer=guitar
+      pan=ctx.createStereoPanner();volume=ctx.createGain()
+      volume.gain.value=0
+      track.connect(volume).connect(pan).connect(master)
+      track.start(0,offset)
+    }
+    volume.gain.setTargetAtTime(level*1.95,ctx.currentTime,.068)
+    pan.pan.setTargetAtTime(direction,ctx.currentTime,.06)
+  }
+  function purr(id){
+    if(!active()||!meow)return
+    if(cry&&ctx.currentTime-cry<.62)return
+    cry=ctx.currentTime
+    const source=ctx.createBufferSource()
+    source.buffer=meow;source.playbackRate.value=.86+(id*17%11)*.029
+    source.connect(master);source.start()
+  }
   let muted = false, walked = .38, side = 1, bird = 5, refresh = 0
   const rand = Math.random
   const near = n => Math.max(0, Math.min(1, n))
@@ -28,6 +63,7 @@ export function createAmbience() {
     }
   }
   function mute(value) {
+    if(value)silence()
     muted = value
     if (master) master.gain.setTargetAtTime(value ? 0 : .8,ctx.currentTime,.024)
   }
@@ -40,6 +76,8 @@ export function createAmbience() {
         master = ctx.createGain()
         master.gain.value = 0
         master.connect(ctx.destination)
+        decode(guitarFile).then(b=>{guitar=b}).catch(()=>console.warn('Guitar unavailable'))
+        decode(catFile).then(b=>{meow=b}).catch(()=>console.warn('Cat sound unavailable'))
         noise = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
         const samples = noise.getChannelData(0)
         for (let i=0;i<samples.length;i++) samples[i] = 2*rand()-1
@@ -158,5 +196,9 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect}
+  return {resume,mute,update,door,impact,effect,concert,purr,silence,
+    get duration(){return guitar?.duration??25.6},
+    get performing(){return !!track},
+    get ready(){return !!(guitar&&meow)}
+  }
 }

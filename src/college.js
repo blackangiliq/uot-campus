@@ -221,17 +221,19 @@ export function college(scene,solid,m){
       else solid(wallX+.445,wallZ-x-.4,.42,.94)
     }
   }
-  function wall(x,z,angle,n,simple=false,front=false){
+  function wall(x,z,angle,n,simple=false,front=false,service=false){
     origin(x,z,angle)
     const length=n*3.24
     for(let j=0;j<n;j++){
       let xx=(j+.5)*3.24
       for(let i=0;i<5;i++){
+        // The last two ground floor bays are the cafeteria entrance.
+        if(service&&i===0&&j>=5)continue
         if(front && i===0 && Math.abs(x+xx)<3)continue
         bay(xx,i,angle===Math.PI/2?j>=n-2:j>n-3,simple,x,z,angle)
       }
       const portal=front && Math.abs(x+j*3.24)<3.24
-      if(j%2===0&&!portal){
+      if(j%2===0&&!portal&&!(service&&j===6)){
         box(j*3.24,9,.07,.35,18,.18,0xfaf6ef,j>=n-2?m.stone:m.cream)
         if(!simple&&j>0){
           cyl(j*3.24-.21,8.76,.197,.052,17.5,offwhite)
@@ -257,7 +259,10 @@ export function college(scene,solid,m){
       box(j*3.24,18.41,.312,.04,1.36,.044,0x83817c)
       box(j*3.24,14.61,1.05,.025,1.29,.018,0x938671)
     }
-    if(!front)box(length/2,.096,.046,length,.192,.11,0x63483c)
+    if(!front){
+      const base=service?length-6.48:length
+      box(base/2,.096,.046,base,.192,.11,0x63483c)
+    }
     else for(let side of [-1,1]){
       const border=-x+side*3.24,end=side<0?0:length
       box((border+end)/2,.064,.04,Math.abs(border-end),.128,.095,0x62413b)
@@ -267,7 +272,7 @@ export function college(scene,solid,m){
   }
   wall(-25.92,0,0,14,false,true)
   wall(-4.65,43.04,Math.PI/2,11)
-  wall(19.44,0,Math.PI/2,5,true)
+  wall(19.44,0,Math.PI/2,7,true,false,true)
   wall(-20.85,43.04,0,5,true)
   box(-3.24,11,-8.1,45.22,14.01,16.05,0xdacbb7)
   box(-12.75,9,25.22,16.05,18,35.5,0xe2d0b6)
@@ -281,6 +286,12 @@ export function college(scene,solid,m){
   solid(-12.75,25.22,16.2,35.64)
   solid(-14.3,-7.98,23.24,16.25);solid(11.06,-7.98,16.76,16.25)
   solid(0,-12.22,5.36,7.81)
+  // Service rooms continue around the back of the teaching wing, beyond
+  // the lecture hall. Leave a real walk-in recess at the end of the alley.
+  box(-3.24,10.8,-19.44,45.19,14.4,6.48,0xd4c6b2)
+  box(-3.24,18.91,-19.44,45.36,.33,6.48,offwhite)
+  box(-6.89,1.8,-19.44,37.97,3.6,6.48,0xc0ae9a)
+  solid(-6.89,-19.44,37.97,6.48)
   // Skybridge between the buildings and its steel cross-bracing
   origin(-4.95,7.4,Math.PI/2)
   box(3.7,7.85,-1.57,7.45,3.69,3.14,0xe6e6df,m.panel)

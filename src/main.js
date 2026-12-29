@@ -13,6 +13,7 @@ import {heading,place,map} from './navigation.js'
 import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
 import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane} from './layout.js'
+import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
@@ -28,7 +29,7 @@ const spawnPoints=[
   [17.17,22.2,-.965,.172],
   [0,7.87,0,.138],
   [39,gate.z,-Math.PI/2,.086],
-  [16.75,10.18,0,.044],
+  [22.78,-19.44,-Math.PI/2,-.035],
   [1.19,31.79,.989,-.245],
   [26.38,sideGate.z+.43,-1.42,.045],
   [25.72,gate.z,-Math.PI/2,.017],
@@ -36,9 +37,13 @@ const spawnPoints=[
   [.12,14.62,2.02,-.22],
   [12.85,58.11,2.6,-.23],
   [22.03,13.04,-.054,-.017],
-  [11.35,28.93,Math.PI,-.12]
+  [11.35,28.93,Math.PI,-.12],
+  [10.44,39.11,-2.126,-.18],
+  [-.84,17.53,-1.41,-.18],
+  [11.05,35.96,Math.PI,-.57],
+  [21.45,-12.16,-.17,-.05]
 ]
-const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13]])
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
@@ -53,13 +58,13 @@ let aimFinger=null,stickFinger=null,stickX=0,stickZ=0
 const key=new Set(),blocks=[],movingDoor=[{},{ }]
 const solid=(x,z,w,d)=>blocks.push({x,z,w,d})
 const dot=new T.Vector3()
-let fallbackTip=false,renderOnce=true
+let fallbackTip=false,renderOnce=true,lockedAt=-1000
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
-let pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
+let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
-  pranks?.game.clear()
+  club?.stop();pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
   const portrait=window.innerWidth/window.innerHeight<.65
@@ -69,7 +74,7 @@ function spawn(which){
   if(ready)objective()
 }
 function warp(f){
-  pranks?.game.clear()
+  club.stop();pranks?.game.clear()
   setupInside()
   floor=f
   Object.assign(player,{x:0,z:-1.53,yaw:0,pitch:0,jump:0,dy:0,sway:0,ground:f*rise})
@@ -100,7 +105,7 @@ function objective(){
   $('beacon').hidden=!goal
   $('switchStory').textContent=touring?'مهمة التسجيل':'جولة الحرم'
   $('startText').textContent=registration.state==='register'?'ابدأ يومك الأول':'تابع يومك الجامعي'
-  $('reset').textContent=registration.state==='register'&&!visited.size&&!registration.hasExtras?'العودة للبداية':'لعبة جديدة'
+  $('reset').textContent=registration.state==='register'&&!visited.size&&!registration.hasExtras&&!club.extras?'العودة للبداية':'لعبة جديدة'
   routeX=Infinity;lastMap=0;lastYaw=NaN
 }
 function checkTask(){
@@ -129,12 +134,12 @@ function moveBetweenZones(lastX){
     inside.floor(floor)
     notice('الطابق '+labels[floor])
   }else return
-  pranks.game.clear()
+  club.stop();pranks.game.clear()
   objective()
 }
 function interaction(){
   if(!active)return
-  if(!indoor())return campusPrompt(player,registration)||studentNear(player)
+  if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   const r=roomAt(player,floor)
   if(!r)return
   if(r.office){
@@ -146,6 +151,7 @@ function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
+  if(['cat','guitar','deskTech'].includes(action.kind))return club.use(action)
   if(action.student)return pranks.chat(action.student)
   if(action.kind){
     showPanel('campusTalk')
@@ -181,7 +187,7 @@ function routeTo(target){
 }
 function drawMap(large,path){
   if(indoor())indoorMap(player,floor,goal,large,path,visited)
-  else map(player,goal,large,path)
+  else map(player,goal,large,path,club.dots)
 }
 function locationLabel(){
   if(!indoor())return place(player)
@@ -338,7 +344,7 @@ function hud(){
       const loc=$('location').lastElementChild,label=locationLabel()
       if(loc.textContent!==label)loc.textContent=label
     }
-    if(moved||lastYaw!==p.yaw){
+    if(moved||lastYaw!==p.yaw||club.radarActive){
       drawMap(false,route)
       lastYaw=p.yaw
     }
@@ -365,7 +371,7 @@ function hud(){
       marker={x:target.stairs===1?stairs.down:stairs.up,z:stairs.landing,y:target.y}
     else if(p.z>stairs.base&&Math.abs(p.x-stairs.center)<2.2&&Math.abs(marker.z-p.z)>2)
       marker={x:p.x<stairs.center?stairs.up:stairs.down,z:-3.46,y:1.16}
-  }else if(route.length>2&&(p.z>25||target===tasks[2]||p.x>=23.5||registration.tea==='ordered'||registration.tea==='carrying')){
+  }else if(route.length>2&&(p.z>25||p.z<2||target===tasks[2]||p.x>=23.5||registration.tea==='ordered'||registration.tea==='carrying')){
     const bend=route.find(([x,z])=>Math.hypot(x-p.x,z-p.z)>1.82)
     if(bend)marker={x:bend[0],z:bend[1],y:1.18}
   }
@@ -500,12 +506,12 @@ function inputs(){
   $('viewMap').onclick=$('mapButton').onclick=()=>showPanel('mapScreen')
   $('resume').onclick=()=>play()
   $('reset').onclick=()=>{
-    if(registration.state!=='register'||visited.size||registration.hasExtras)showPanel('confirmReset')
+    if(registration.state!=='register'||visited.size||registration.hasExtras||club.extras)showPanel('confirmReset')
     else restart()
   }
   $('newGame').onclick=restart
   function restart(){
-    clearStudy();registration.reset();pranks.reset();touring=false
+    clearStudy();club.reset();registration.reset();pranks.reset();touring=false
     spawn(0);task=0;objective();clearKeys();closePanel(false)
     doorOpen=0;doorWasOpen=false;active=false
     $('launch').hidden=false;document.body.classList.remove('playing','immersive');sound.mute(true)
@@ -524,7 +530,7 @@ function inputs(){
   document.addEventListener('pointerlockchange',()=>{
     edgeTurn=0
     if(document.pointerLockElement===game){
-      fallbackTip=false;aimFinger=null
+      lockedAt=performance.now();fallbackTip=false;aimFinger=null
       if(dialog)document.exitPointerLock()
     }
     if(!document.pointerLockElement&&active&&!dialog)showPanel('menu')
@@ -533,6 +539,9 @@ function inputs(){
   document.addEventListener('mousemove',e=>{
     if(!active||dialog)return
     if(document.pointerLockElement===game){
+      // Some Windows browsers report the cursor warp to the screen centre
+      // as real mouse motion during pointer capture.
+      if(e.isTrusted&&performance.now()-lockedAt<220&&Math.hypot(e.movementX,e.movementY)>100)return
       look(e.movementX,e.movementY)
     }else if(!mobile&&!lockPending&&fallbackTip){
       edgeTurn=0
@@ -575,7 +584,7 @@ function inputs(){
       else showPanel('menu')
       return
     }
-    if(dialog==='lesson'||dialog==='confirmReset'||dialog==='campusTalk')return
+    if(dialog==='lesson'||dialog==='confirmReset'||dialog==='terminal'||dialog==='campusTalk')return
     if(!dialog&&active&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
     if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
     if(c==='KeyB'&&!dialog)return openDesk('wallet')
@@ -633,6 +642,7 @@ function tick(now){
     }
     if(indoor())inside.update(floor,player,elapsed)
     else{
+      club.update(elapsed,dt,active,muted)
       animateSite(elapsed,dt,player)
       traffic.prepare(camera)
     }
@@ -665,9 +675,11 @@ async function init(){
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
+  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective})
   animateSite=site(scene,solid,m)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
+  club.load()
   guide=createCampusGuide(blocks,tasks[0],tasks[2])
   await Promise.all([textures,document.fonts.ready])
   registration=createRegistration({
@@ -681,6 +693,7 @@ async function init(){
     show:showPanel,close:closePanel,onOut:roadAccident
   })
   inputs()
+  club.update(0,0,false,muted)
   animateSite(0,0,player)
   // Capture static campus reflections once, before fitting the entrance glass.
   if(quality!=='low'){

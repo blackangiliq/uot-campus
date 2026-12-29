@@ -10,7 +10,7 @@ const server=await createServer({
     name:'campus-walk-test',
     transform(source,id){
       if(!id.endsWith('/src/main.js'))return
-      return source+'\nwindow.worldForTest = () => ({player,guide,checkTask,walk,door,tasks,task,blocks,traffic,doorOpen,renderer,floor,goal,routeTo,interaction,levels,stairs,visited,registration,pranks,spawn,eye})'
+      return source+'\nwindow.worldForTest = () => ({player,guide,checkTask,walk,door,tasks,task,blocks,traffic,doorOpen,renderer,floor,goal,routeTo,interaction,levels,stairs,visited,registration,pranks,spawn,eye,club,sound})'
     }
   }]
 })
@@ -125,6 +125,7 @@ try{
   console.log('Full walking route, jump, map, graphics and reset passed')
   await firstDay(page)
   await secretClub(page)
+  await gardenWalk(page)
   assert.equal(errors.length,0,errors.join('\n'))
 }finally{
   await browser?.close()
@@ -194,7 +195,7 @@ async function firstDay(page){
   await accept()
   assert.equal(await page.evaluate(()=>window.worldForTest().registration.tea),'finished')
   await travel(5)
-  assert.equal((await follow([16.75,3.85])).at,'cafe')
+  assert.equal((await follow([15.45,-19.44])).at,'cafe')
   await use()
   await page.locator('#talkActions button').last().click()
   assert.equal(await page.evaluate(()=>window.worldForTest().registration.balance),73500)
@@ -397,4 +398,55 @@ async function secretClub(page){
   assert.equal(await balance(),75000)
   assert.equal(await page.evaluate(()=>window.worldForTest().registration.gearCount),0)
   console.log('Hidden identities, Arabic words, four items, duck hit, confetti, respawn, saved bag and reset passed')
+}
+
+async function gardenWalk(page){
+  page.setDefaultTimeout(11000)
+  const key=k=>page.keyboard.press(k)
+  const ready=()=>page.waitForFunction(()=>document.pointerLockElement?.id==='game')
+  const travel=async id=>{
+    await key('m')
+    await page.locator('[data-spawn="'+id+'"]').click()
+    await ready()
+  }
+  await page.locator('#play').click()
+  await ready()
+  // The first set of tests muted audio. Activate the saved preference
+  // through a normal UI gesture and check both recordings decoded.
+  await key('p')
+  await page.locator('#soundSetting').check()
+  await page.locator('#resume').click()
+  await ready()
+  await travel(14)
+  await page.waitForFunction(()=>window.worldForTest().sound.ready&&window.worldForTest().sound.performing)
+  await page.locator('#musicCard').waitFor()
+  await page.waitForFunction(()=>window.worldForTest().interaction()?.kind==='guitar')
+  await key('e')
+  await page.waitForFunction(()=>window.worldForTest().sound.performing)
+  await travel(16)
+  await page.waitForFunction(()=>!window.worldForTest().sound.performing)
+  await key('e')
+  const count=()=>page.evaluate(()=>window.worldForTest().club.met)
+  assert.equal(await count(),1)
+  await key('e')
+  assert.equal(await count(),1)
+  await travel(15)
+  await key('e')
+  const option=page.locator('#terminalActions button')
+  await option.first().click()
+  for(const idx of [0,0,0,1,1,1,4,7,8,5])await page.locator('#circuits button').nth(idx).click()
+  await page.locator('#circuitPanel[hidden]').waitFor({state:'attached'})
+  assert.equal(await page.evaluate(()=>window.worldForTest().club.dots.length),33)
+  await option.first().click();await ready()
+  assert.equal(await page.evaluate(()=>window.worldForTest().club.dots),null)
+  await key('e');await option.first().click();await ready()
+  await page.reload()
+  await page.locator('#loading[hidden]').waitFor({state:'attached',timeout:30000})
+  assert.equal(await count(),1)
+  assert.equal(await page.evaluate(()=>window.worldForTest().club.dots.length),33)
+  await page.locator('#pause').click()
+  await page.locator('#reset').click();await page.locator('#newGame').click()
+  assert.equal(await count(),0)
+  assert.equal(await page.evaluate(()=>window.worldForTest().club.dots),null)
+  console.log('Guitar and meow decoded, concert played, 34 cats, puzzle, radar, saves and reset passed')
 }

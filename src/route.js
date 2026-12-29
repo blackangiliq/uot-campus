@@ -1,6 +1,6 @@
 // Build the navigation grid from the same static obstacles that block the player.
 // The door is automatic and traffic is dynamic, so neither is a permanent wall.
-import {campusBounds,gate,sideGate} from './layout.js'
+import {campusBounds,gate,sideGate,cafe} from './layout.js'
 export function createGuide(obstacles,bounds=campusBounds,pitch=.32){
   const [west,north,east,south]=bounds, left=west-pitch*2, top=north-pitch*2
   const width=Math.ceil((east-left)/pitch)+3, height=Math.ceil((south-top)/pitch)+3, size=width*height
@@ -88,6 +88,7 @@ export function createCampusGuide(blocks,entrance,exit){
   const grid=createGuide(blocks)
   const corner={x:.48,z:gate.z}, crossing={x:25.71,z:gate.z}
   const underRoof={x:22.12,z:sideGate.z}, bend={x:22.12,z:8.57}, end={x:0,z:8.57}
+  const alley={x:21.03,z:.18}, rear={x:21.27,z:cafe.z}, doorway={x:19.42,z:cafe.z}
   const median={x:39,z:gate.z}, far={x:52.73,z:gate.z}
   const cache=new Map()
   function join(p,through){
@@ -106,6 +107,11 @@ export function createCampusGuide(blocks,entrance,exit){
   return (p,goal)=>{
     if(!goal)return []
     const {x,z}=p
+    if(goal===cafe){
+      if(z< -16.15&&x<19.48)return grid(p,goal)
+      const prefix=z>9.44&&x>=23.25&&x<27&&z<43?[underRoof,bend]:z>10?[bend]:[]
+      return join(p,[...prefix,...(z>1?[alley]:[]),...(z> -17.8?[rear]:[]),doorway,goal])
+    }
     if(goal===entrance){
       if(x>=27.2&&(z>=43||x>37.9)){
         const first=x>51.1?[far]:x>38.1&&x<39.9?[median]:[]
