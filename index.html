@@ -7,25 +7,33 @@
 </head>
 <body>
   <canvas id="game" aria-label="جولة ثلاثية الأبعاد في الجامعة التكنولوجية"></canvas>
+  <div id="worldVideoLayer" hidden aria-hidden="true"><div id="worldVideoSurface"></div></div>
+  <div id="lectureViewer" hidden aria-label="وضع مشاهدة المحاضرة">
+    <div id="lectureWaiting">بانتظار عرض المحاضر…</div>
+    <div id="lectureViewerControls"><button id="lectureViewerRotate" title="تدوير العرض (R)" aria-label="تدوير العرض">↻</button><button id="lectureViewerSound" title="صوت العرض (7)" aria-label="صوت العرض" hidden>🔊</button><button id="lectureViewerBack" title="العودة لمقعد الطالب (H)" aria-label="العودة لمقعد الطالب">↩</button></div>
+  </div>
   <div id="hud">
     <output id="fps" dir="ltr" hidden></output>
     <div class="brand" dir="ltr">
       <svg viewBox="0 0 48 52" fill="currentColor"><path d="M24 1 46 13.4 40 17 24 8 8 17 2 13.4ZM24 11.5 37 19 31.5 22.3 24 18 16.5 22.3 11 19Z"/><path d="M2 17 8 20.4 8 34 21.8 42 21.8 49.5 2 38ZM46 17 40 20.4 40 34 26.2 42 26.2 49.5 46 38Z"/><path d="M11 22.3 17 25.9V29L21.8 31.8V39L11 32.4ZM37 22.3 31 25.9V29L26.2 31.8V39L37 32.4Z"/></svg>
-      <div><strong>UOT</strong><span>CAMPUS</span></div>
+      <div><strong>UOT</strong><span>CAMPUS <output id="campusTime" dir="ltr" aria-label="وقت الجامعة الافتراضي">00:00</output></span></div>
     </div>
     <canvas id="compass" width="928" height="124"></canvas>
-    <div class="toolbar">
+    <div class="toolbar"><button id="colorPrank" title="تحدي ألوان البطّات">ألوان</button>
       <button id="pause" title="إيقاف مؤقت (Esc)" aria-label="إيقاف مؤقت"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="4" width="5" height="16" rx="1.1"/><rect x="14" y="4" width="5" height="16" rx="1.1"/></svg></button>
       <button id="wallet" title="محفظة الطالب (B)" aria-label="محفظة الطالب"><svg viewBox="0 0 24 24"><path d="M21 8V6a1 1 0 0 0-1-1H5a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h17v-4M4 9h17v3m1 0h-5a2 2 0 0 0 0 4h5Z"/></svg></button>
       <button id="volume" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15 9q3 3 0 6m2.7-9q6 6 0 12"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
       <button id="fullscreen" title="ملء الشاشة (F)" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M4 9V5q0-1 1-1h4m6 0h4q1 0 1 1v4m0 6v4q0 1-1 1h-4m-6 0H5q-1 0-1-1v-4"/></svg></button>
     </div>
+    <button id="phoneOpen" title="الموبايل (N)" aria-label="فتح الموبايل"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4M11 19h2"/></svg>موبايل</button>
+    <button id="locationMarkerOpen" title="تحديد موقع التعديل (L)" aria-label="تحديد موقع التعديل"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg>تحديد موقع</button>
+    <button id="onlineOpen" aria-label="فتح اللعب الجماعي">أونلاين</button><output id="onlineChatBadge" hidden></output><div id="onlineVoiceControls" hidden><button id="onlineVoiceHud" aria-label="تشغيل المايك" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/><path class="voiceMuteSlash" d="M3 21L21 3"/></svg><kbd>V</kbd></button><button id="onlineListenHud" aria-label="تشغيل السماع" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14v-2a9 9 0 1 1 18 0v2"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/><path class="voiceMuteSlash" d="M3 21L21 3"/></svg><kbd>J</kbd></button></div>
     <aside id="musicCard" hidden>
       <div class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <div><strong>يوسف · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
+      <div><strong id="performanceName">يوسف ورودي · استراحة الحديقة</strong><output dir="ltr" id="songTime"></output></div>
       <i id="songLine"></i>
     </aside>
-    <div id="aim"></div>
+    <div id="aim"></div><button id="pianoStand" hidden>↗ إنهاء العزف والقيام</button><div id="rodyLabel" hidden>Rody <span>رودي</span></div>
     <div id="beacon"><span><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23C9 19 4 14 4 9a8 8 0 1 1 16 0c0 5-5 10-8 14M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></span><b></b></div>
     <div id="notice" role="status"></div>
     <button id="mapButton" aria-label="خريطة الحرم الجامعي" title="الخريطة (M)"><canvas id="radar" width="440" height="440"></canvas><i>M</i></button>
@@ -35,17 +43,18 @@
       <strong id="goal">ادخل كلية علوم الحاسوب</strong>
     </div>
     <div id="launch">
-      <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ يومك الأول</span></button>
-      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل</div>
-      <div class="touchHint">اسحب يمين الشاشة للنظر</div>
+      <label class="launch-avatar">اختار شخصيتك <select id="launchAvatar" aria-label="اختيار الشخصية"><option value="male">ولد · طالب</option><option value="female">بنت · طالبة</option></select></label>
+      <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ في الساحة العامة</span></button>
+      <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل <em></em><kbd>Esc</kbd> إظهار الماوس</div>
+      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="onlineLaunch">الغرف الخاصة والأونلاين</button><button id="offlineLaunch">لعب فردي</button><small class="online-launch-note">الدخول العام باسم مستعار، ومشاركة الحركة داخل اللعبة فقط. المايك مغلق افتراضياً.</small>
     </div>
     <div id="touch">
       <div id="stick"><div></div></div>
       <button id="run" aria-label="ركض"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M5 19l7-7 7 7"/></svg></button>
       <button id="jump" aria-label="قفز"><svg viewBox="0 0 24 24"><path d="M5 20h14M12 16V4M6 10l6-6 6 6"/></svg></button>
     </div>
-    <button id="use" hidden><kbd>E</kbd><span></span></button>
-    <div id="dragTip"></div>
+    <div id="contextActions"><div id="socialActions" hidden aria-label="تفاعل اجتماعي"><button id="socialWave" hidden>👋 مرحباً</button><button id="socialClap" hidden>👏 تصفيق</button></div><button id="onlineDuckPaint" hidden>🎨 لوّن البطّة</button><button id="loungeWatch" hidden><span id="loungeWatchLabel">مشاهدة من المقعد</span> <kbd>H</kbd></button><button id="loungeFullWatch" hidden>مشاهدة كاملة <kbd>9</kbd></button><button id="loungeShare" hidden>📽 <span id="loungeShareLabel">مشاركة شاشة المحاضر</span> <kbd>8</kbd></button><button id="smartBoardFill" hidden aria-pressed="true" title="ملء شاشة العرض داخل القاعة (0)"><span id="smartBoardFillLabel">⛶ ملء شاشة العرض</span> <kbd>0</kbd></button><button id="smartWorldSound" hidden><span id="smartWorldSoundLabel">🔊 صوت الشاشة</span> <kbd>7</kbd></button><button id="smartOpen" hidden><span id="smartOpenLabel">🖥 شاشة ذكية</span> <kbd>6</kbd></button><button id="use" hidden><kbd>E</kbd><span></span></button></div>
+    <div id="footballHud" hidden aria-label="ملعب الأونلاين" dir="rtl"><div id="footballScoreboard" dir="ltr"><span class="team-blue">الأزرق</span><strong id="footballScore">0 — 0</strong><span class="team-red">الأحمر</span><output id="footballTimer">05:00</output><span id="footballPhase">اختار فريقك</span></div><div id="footballControls"><div class="football-row"><button id="footballBlue">الأزرق 0/2</button><button id="footballRed">الأحمر 0/2</button><button id="footballSpectate">تفرّج</button></div><div class="football-row"><button id="footballRestart" hidden>مباراة جديدة</button><button id="footballExit">رجوع للجامعة</button></div></div></div><div id="dragTip"></div>
     <div id="kitBar" hidden>
       <button id="gear" aria-label="حقيبة المقالب" title="حقيبة المقالب (Q)">
         <svg viewBox="0 0 24 24"><path d="M9 6V4q0-2 3-2t3 2v2M4 20V10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v10q0 2-2 2H6q-2 0-2-2ZM8 21v-6q0-2 2-2h4q2 0 2 2v6M9 9h6"/></svg>
@@ -56,6 +65,31 @@
     <button id="trigger" hidden></button>
     <div id="hitStar" hidden>✧</div>
   </div>
+  <div id="phone" hidden></div>
+  <div class="overlay" id="pianoPanel" hidden><section class="piano-panel"><header><h1>🎹 مقطوعات Rody</h1><button aria-label="إغلاق" data-close>×</button></header><p id="pianoStatus" role="status">اختر مقطوعة ورودي يبدأ يعزفها</p><button id="pianoLiveOpen" class="piano-seat" hidden>🎹 افتح مفاتيح العزف الحي</button><button id="pianoSeat" class="piano-seat" hidden>🎹 استأذن رودي واعزف مكانه</button><div id="pianoTracks"></div><button id="pianoStop" class="piano-stop">■ إيقاف العزف</button><label class="piano-add">＋ أضف ملف صوت من جهازك<input id="pianoUpload" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" multiple></label><small class="piano-note">ملفاتك الصوتية محفوظة على جهازك فقط. أضف المقاطع التي تملك حق استخدامها.</small></section></div>
+ <div class="overlay" id="livePianoPanel" hidden><section dir="rtl" class="live-piano-panel"><header><h1>🎹 عزفك المباشر</h1><button id="livePianoClose" aria-label="رجوع">×</button></header><p>المس المفاتيح أو استخدم حروف الكيبورد. العزف يسمعه اللاعبون القريبون مباشرة.</p><div class="live-piano-octave"><button id="livePianoLower">− أوكتاف</button><b id="livePianoOctave" dir="ltr"></b><button id="livePianoHigher">＋ أوكتاف</button></div><div class="live-piano-zoom" aria-label="حجم لوحة البيانو"><button type="button" id="livePianoShrink" aria-label="تصغير لوحة البيانو">−</button><div><label for="livePianoScale">حجم البيانو <output id="livePianoScaleValue" dir="ltr">100%</output></label><input id="livePianoScale" type="range" min="70" max="160" step="5" value="100" aria-label="حجم البيانو"></div><button type="button" id="livePianoEnlarge" aria-label="تكبير لوحة البيانو">＋</button><button type="button" id="livePianoScaleReset" title="الحجم الأصلي" aria-label="إعادة حجم البيانو للوضع الأصلي">↺</button></div><div id="livePianoKeys" dir="ltr" aria-label="مفاتيح البيانو"></div><p id="livePianoStatus" role="status">اختار نوتة حتى تعزف</p><small>النوتات حية، ما تحتاج مايك أو رفع تسجيل.</small><button id="livePianoFinish">إنهاء العزف والقيام</button></section></div>
+  <div class="overlay" id="locationMarker" hidden><section dir="rtl"><header><h1>📍 حل مشكلة الأماكن</h1><button aria-label="إغلاق" data-close>×</button></header><p>وجّه المؤشر إلى المكان الناقص قبل فتح هذه النافذة. هذه إحداثيات داخل اللعبة وليست GPS حقيقية.</p><div class="marker-modes"><button id="markerWalkMode" class="selected" aria-pressed="true">تحديد موقع</button><button id="markerDroneMode" aria-pressed="false">درون التصوير</button></div><div id="markerDroneControls" hidden><button id="markerFly" class="primary" style="width:100%;margin:4px 0">✦ تحريك الدرون والتصوير</button><p>كاميرا افتراضية تدور حول النقطة المحددة داخل المجسم. اختر زاوية أو حرّك المؤشرات.</p><div class="marker-presets"><button id="droneTop">من الأعلى</button><button id="droneLeft">من اليسار</button><button id="droneRight">من اليمين</button><button id="droneFront">أمامي</button></div><div class="marker-sliders"><label>الدوران <input id="droneAzimuth" type="range" min="-180" max="180" step="5" value="0" dir="ltr"><output id="droneAzimuthValue">0°</output></label><label>الارتفاع <input id="droneElevation" type="range" min="8" max="88" value="35" dir="ltr"><output id="droneElevationValue">35°</output></label><label>البعد <input id="droneDistance" type="range" min="1.5" max="7" step=".5" value="4" dir="ltr"><output id="droneDistanceValue">4 m</output></label></div></div><img id="markerPreview" alt="لقطة من مكان التعديل" hidden><input id="markerNote" maxlength="300" type="text" placeholder="ملاحظة: مثلاً هنا أضف طاولة"><textarea id="markerOutput" dir="ltr" readonly aria-label="الإحداثيات والاتجاه"></textarea><p id="markerStatus" role="status"></p><div class="marker-actions"><button id="markerCopy">نسخ الإحداثيات</button><button id="markerDownload">تنزيل لقطة</button><button id="markerBack">رجوع للعبة</button></div></section></div>
+  <div id="droneFlight" hidden dir="rtl"><div id="droneLook" aria-label="اسحب لتدوير كاميرا الدرون"></div><div class="flight-top"><button id="droneFlightBack">رجوع</button><div><strong>درون التصوير</strong><small id="droneFlightRange">كاميرا المعاينة المحلية</small></div><button id="droneFlightShot">📷 التقط لقطة</button></div><div class="flight-crosshair">＋</div><div class="flight-pad" dir="ltr"><button data-flight-move="forward" aria-label="تقدم">▲</button><div><button data-flight-move="left" aria-label="يسار">◀</button><button data-flight-move="back" aria-label="رجوع">▼</button><button data-flight-move="right" aria-label="يمين">▶</button></div></div><div class="flight-height"><button data-flight-move="up">↑ صعود</button><button data-flight-move="down">↓ نزول</button><button id="droneDownView" aria-label="النظر للأسفل">⌄ نظر للأسفل</button><button id="droneResetView" aria-label="إعادة الكاميرا الأصلية">↺ إعادة</button></div><div class="flight-hint">اضغط باستمرار للتحريك · اسحب للنظر · صوّب والتقط</div></div>
+ <div class="overlay" id="onlinePanel" hidden><section dir="rtl" aria-label="اللعب الجماعي">
+<header><h1>الحرم مع الأصدقاء</h1><button data-close aria-label="إغلاق">×</button></header>
+<p>العامة بدون رمز. اسمك وحركتك الافتراضية فقط مرئية للآخرين؛ لا GPS حقيقي. المايك اختياري. أمّن الغرفة الخاصة بكلمة مرور.</p>
+<form id="onlineJoin"><label>اسمك باللعبة<input id="onlineName" maxlength="24" autocomplete="off" placeholder="اسم مستعار تلقائي"></label>
+<label>شكل شخصيتك<select id="onlineAvatar" aria-label="شكل الشخصية"><option value="male">ولد · طالب</option><option value="female">بنت · طالبة</option></select></label>
+<div class="online-row"><button id="onlineModePublic" type="button" aria-pressed="true">🌐 الساحة العامة</button><button id="onlineModePrivate" type="button" aria-pressed="false">🔒 غرفة خاصة</button></div>
+<button id="onlineEnterPublic" class="primary" type="button">دخول الساحة العامة</button>
+<div id="onlinePrivateFields" hidden>
+<label>رمز الغرفة<input id="onlineCode" maxlength="3" pattern="[0-9]{3}" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="مثلاً 321"></label>
+<label>كلمة المرور (اختيارية، 6 أحرف فأكثر)<input id="onlinePassword" type="password" maxlength="64" autocomplete="off" placeholder="إذا كانت الغرفة محمية"></label>
+<small>الرمز وحده سهل التخمين؛ استخدم كلمة مرور للخصوصية.</small>
+<div class="online-row"><button id="onlineCreate" type="button">إنشاء غرفة خاصة</button><button id="onlineConnect" class="primary" type="submit">دخول بالرمز</button></div></div></form>
+<div id="onlineRoomView" hidden><div class="online-row"><span><b id="onlineRoomKind"></b> <b id="onlineRoomCode" dir="ltr"></b></span><button id="onlineCopy">نسخ الرمز</button><span id="onlineCount"></span></div>
+<div class="online-row"><button id="onlineSwitchPrivate">🔒 غرفة خاصة</button><button id="onlineSwitchPublic">🌐 العودة للعامة</button></div>
+<ul id="onlineMembers" aria-label="اللاعبون"></ul>
+<h3>شات الغرفة</h3><div id="onlineMessages" role="log" aria-live="polite"></div>
+<form id="onlineChatForm"><input id="onlineMessage" maxlength="240" aria-label="رسالة" autocomplete="off" placeholder="اكتب رسالة…"><button class="primary" type="submit">إرسال</button></form>
+<small>الصوت اختياري. استخدم أيقونتي المايك والسماعة في واجهة اللعبة. اتصال مباشر بين الأجهزة دون تسجيل، وقد يكشف عنوان IP؛ فعّله مع أشخاص تثق بهم.</small>
+</div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>اللعب الفردي</button><button data-close>رجوع للتجول</button></div>
+</section></div>
   <div class="overlay" id="menu" hidden>
     <section>
       <header><h1>إيقاف مؤقت</h1><button aria-label="إغلاق" data-close>×</button></header>
@@ -130,6 +164,13 @@
       </div>
     </section>
   </div>
+  <div class="overlay" id="studentBag" role="dialog" aria-modal="true" aria-labelledby="studentBagTitle" hidden>
+    <section><header><h1 id="studentBagTitle">🎒 حقيبة الطالب</h1><button data-close aria-label="إغلاق">×</button></header>
+      <p>أدواتك الدراسية في الحرم مع الأصدقاء</p>
+      <div class="row"><button id="studentBagPhone">📱 الموبايل والملازم</button><button id="studentBagWallet">💳 المحفظة</button></div>
+      <div class="row" style="margin-top:8px"><button id="studentBagMap">🗺 خريطة الجامعة</button><button data-close>رجوع <kbd>Q</kbd></button></div>
+    </section>
+  </div>
   <div class="overlay" id="satchel" role="dialog" aria-modal="true" aria-labelledby="bagTitle" hidden>
     <section>
       <header><div><small id="found"></small><h1 id="bagTitle">حقيبة المقالب</h1></div><button data-close aria-label="إغلاق">×</button></header>
@@ -140,6 +181,28 @@
         <p>راح تطلع شخصيتك من الجولة وترجع للساحة. مشترياتك وتقدّمك يبقون محفوظين.</p>
         <div class="row"><button id="stay">تراجعت</button><button id="out">إنهاء الجولة</button></div>
       </div>
+    </section>
+  </div>
+  <div class="overlay" id="smartScreen" hidden>
+    <section dir="rtl">
+      <header><h1 id="smartTitle">الشاشة الذكية</h1><button aria-label="إغلاق الشاشة" data-close>× Esc</button></header>
+      <div class="smart-tabs"><button id="smartPdfTab" aria-pressed="true">📄 PDF / صورة</button><button id="smartYoutubeTab" aria-pressed="false">▶ YouTube</button><button id="smartRestore">إرجاع المحاضرة</button><button id="smartShare" hidden>عرض للجميع</button><button id="smartStopShare" hidden>إطفاء الشاشة للجميع</button><button id="smartSyncAudio" hidden>▶ تشغيل الصوت / مزامنة</button></div>
+      <div id="smartPdf">
+        <div class="smart-row"><label class="smart-file">ملف PDF <input id="smartChoose" type="file" accept="application/pdf,.pdf"></label><label class="smart-file">🖼 اختر صورة <input id="smartImageChoose" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,.jpg,.jpeg,.png,.webp,.gif,.avif"></label><button id="smartHandout">ملزمة أمنية البيانات</button><a id="smartNative" class="smart-link" target="_blank" rel="noopener noreferrer" hidden>فتح العارض الخارجي</a></div>
+        <div class="smart-row"><button id="smartPrev" disabled>السابق</button><output id="smartPage" dir="ltr">—</output><button id="smartNext" disabled>التالي</button></div>
+        <div class="smart-row" id="smartPdfZoom" aria-label="تحكم بحجم العرض">
+          <button id="smartFitPage" aria-pressed="true">ملاءمة الشاشة</button><button id="smartFitWidth" aria-pressed="false">ملء العرض</button>
+          <button id="smartZoomOut" aria-label="تصغير">−</button><input type="range" id="smartZoomRange" min="50" max="300" step="10" value="100" aria-label="تكبير العرض"><output id="smartZoomValue" dir="ltr">100%</output><button id="smartZoomIn" aria-label="تكبير">+</button>
+        </div>
+        <div id="smartPdfStage"><canvas id="smartPdfCanvas" hidden aria-label="الصورة أو الصفحة المعروضة"></canvas></div>
+        <p class="smart-help">كبّر أو صغّر، واسحب الصورة أو الصفحة لرؤية أي جزء. عند «عرض للجميع» تظهر نفس اللقطة للطلاب، والملف يبقى على جهازك.</p>
+      </div>
+      <div id="smartYoutube" hidden>
+        <form id="smartSearchForm" class="smart-row"><input id="smartSearch" placeholder="ابحث عن فيديو تعليمي" aria-label="بحث يوتيوب"><button type="submit">بحث في YouTube ↗</button></form>
+        <form id="smartVideoForm" class="smart-row"><input id="smartURL" placeholder="الصق رابط الفيديو هنا" aria-label="رابط فيديو YouTube" dir="ltr"><button type="submit" id="smartVideoPlay">تشغيل</button></form>
+        <div id="smartVideo"></div><a id="smartYoutubeLink" class="smart-link" href="#" target="_blank" rel="noopener noreferrer" hidden>فتح في YouTube ↗</a>
+      </div>
+      <p id="smartStatus" role="status">اختر نوع العرض</p>
     </section>
   </div>
   <div class="overlay" id="lesson" hidden>

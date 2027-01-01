@@ -1,0 +1,26 @@
+#locationMarkerOpen{position:absolute;top:calc(var(--pad) + 53px);right:calc(var(--pad) + 102px);min-height:38px;padding:8px 12px;gap:5px;display:flex;align-items:center;background:#27473de8;color:#e6ffdf;border:1px solid #b8e79c91;border-radius:11px;font-size:13px;white-space:nowrap}
+#locationMarkerOpen svg{width:17px;height:20px}body.arcade-active #locationMarkerOpen{display:none!important}
+#locationMarker section{width:min(700px,100%);max-height:96dvh;overflow-y:auto;touch-action:pan-y;padding:18px;border-radius:17px}
+#locationMarker header{margin-bottom:6px}#locationMarker h1{font-size:22px;color:#d9f5d9}#locationMarker p{margin:6px 0;font-size:13px;color:#bfccd1;line-height:1.55}
+#markerPreview{width:100%;height:clamp(95px,26dvh,240px);object-fit:contain;border-radius:10px;background:#071419;display:block;margin:8px 0}
+#markerNote,#markerOutput{width:100%;display:block;background:#0e1d25;color:#e5eff5;border:1px solid #6c868b80;min-height:38px;padding:10px;resize:vertical;user-select:text;touch-action:auto;border-radius:8px;font:inherit}
+#markerNote{margin:8px 0}#markerOutput{font:12px/1.45 monospace;direction:ltr;min-height:100px;height:clamp(100px,21dvh,170px);white-space:pre-wrap}
+.marker-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.marker-actions button{flex:1 1 115px;padding:11px 8px;border:1px solid #9abcaa78;background:#264c44;font-size:14px;min-height:42px;white-space:nowrap}
+.marker-actions button:first-child{background:#c0e5a2;color:#173125;font-weight:800}
+#markerStatus{color:#d7f9c8!important}
+@media(max-width:470px){#locationMarkerOpen{right:calc(var(--pad) + 76px);top:calc(var(--pad) + 44px);font-size:11px;min-height:32px;padding:5px 8px}#locationMarker section{padding:13px}#markerPreview{height:20dvh}}
+html:has(#locationMarker:not([hidden])),body:has(#locationMarker:not([hidden])),#locationMarker{touch-action:pan-y}
+
+.marker-modes,.marker-presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.marker-modes button,.marker-presets button{flex:1;padding:9px 7px;background:#17333a;border:1px solid #73978288;color:#e1eee9;border-radius:8px;min-height:38px;font:inherit}.marker-modes button.selected{background:#c0e5a2;color:#173125;font-weight:800}.marker-presets button{font-size:12px;flex:1 1 65px}.marker-sliders{display:grid;gap:5px}.marker-sliders label{display:grid;grid-template-columns:56px 1fr 45px;align-items:center;gap:8px;font-size:13px}.marker-sliders input{width:100%;accent-color:#bcefa1;touch-action:pan-x}.marker-sliders output{direction:ltr;text-align:center;font:12px monospace}#markerDroneControls[hidden]{display:none}#markerPreview[hidden]{display:none}
+
+#droneFlight{position:fixed;inset:0;z-index:6;touch-action:none;pointer-events:none;color:#e5fff3}
+#droneFlight[hidden]{display:none!important}body:has(#droneFlight:not([hidden])) #hud{visibility:hidden}#droneLook{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+.flight-top{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}.flight-top div{text-align:center;background:#071d24cf;border-radius:10px;padding:8px 14px}.flight-top small{display:block;color:#bae8d4;font-size:11px}.flight-top button,.flight-pad button,.flight-height button{pointer-events:auto;touch-action:none;background:#102e35dc;color:#eefcf5;border:1px solid #bce8b4a0;border-radius:12px;padding:11px 14px;min-height:44px;user-select:none;font-weight:bold}.flight-top #droneFlightShot{background:#bcefa1;color:#102a20}.flight-pad,.flight-height{position:absolute;bottom:max(44px,calc(env(safe-area-inset-bottom) + 38px));display:grid;gap:6px}.flight-pad{left:14px;justify-items:center}.flight-pad div{display:flex;gap:6px}.flight-pad button{width:48px;height:48px;padding:0;font-size:19px}.flight-height{right:14px}.flight-height button{min-width:82px}.flight-crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffe58b;text-shadow:0 1px 4px #000}.flight-hint{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#0d242ad9;padding:7px 11px;border-radius:9px;white-space:nowrap;font-size:12px}
+@media(max-width:440px){.flight-top button{font-size:12px;padding:8px}.flight-top div{padding:6px 8px}.flight-top strong{font-size:13px}.flight-hint{font-size:10px}.flight-pad button{width:44px;height:44px}}
+
+#droneFlight button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.flight-pad button,.flight-height button{box-sizing:border-box;border-radius:12px;transition:background-color .08s,box-shadow .08s}
+.flight-pad button.flight-pressed,.flight-height button.flight-pressed{background:#bcefa1;color:#102a20;box-shadow:0 0 12px #bcefa166}
+.flight-height{gap:5px}.flight-height button{padding:8px 10px;min-height:44px}.flight-height #droneDownView,.flight-height #droneResetView{font-size:12px;background:#112832ee}
+@media(pointer:coarse){.flight-pad button{width:56px;height:56px}.flight-height button{min-height:48px}}
+@media(max-height:420px){.flight-height{grid-template-columns:repeat(2,minmax(72px,auto))}.flight-height button{min-height:40px}.flight-pad button{width:44px;height:44px}.flight-top div{padding:5px 8px}}

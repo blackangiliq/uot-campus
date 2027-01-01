@@ -1,4 +1,8 @@
 import './style.css'
+import {createMultiplayer} from './multiplayer.js'
+import {createLivePiano} from './livePiano.js'
+import {createFirstPersonGestures} from './socialGestures.js'
+import {applyShortcutBadges,clickShortcut,walkShortcutButtons,pianoShortcutButtons,onlineShortcutButtons,instrumentShortcutButtons,footballShortcutButtons} from './keyboardShortcuts.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -12,12 +16,25 @@ import {buildStreet} from './street.js'
 import {heading,place,map} from './navigation.js'
 import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
-import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane} from './layout.js'
+import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layout.js'
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
+import {createDucks} from './ducks.js'
+import {createFootballDoor,createFootballArena,SPORT_VIEW} from './footballArena.js'
+import {FOOTBALL} from '../multiplayer/football-rules.mjs'
 import {studentNear} from './secrets.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
+import {campusTime,createCampusLighting} from './dayNight.js'
+import {createPhone} from './phone.js'
+import {createSmartScreen} from './smartScreen.js'
+import {createLoungeStream} from './loungeStream.js'
+import {LOUNGE_ID,LECTURER,nearestLoungeChair,chairPosition,nearLoungeDoor} from '../multiplayer/lounge-rules.mjs'
+import {createLocationMarker,markerData,pickLocation} from './locationMarker.js'
+import './locationMarker.css'
+import {markerOrbitCamera} from './markerDrone.js'
+import {createInspectionFlight} from './markerFlight.js'
+import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
 
 const $=id=>document.getElementById(id)
 const game=$('game'),clamp=T.MathUtils.clamp,sound=createAmbience()
@@ -41,30 +58,37 @@ const spawnPoints=[
   [10.44,39.11,-2.126,-.18],
   [-.84,17.53,-1.41,-.18],
   [11.05,35.96,Math.PI,-.57],
-  [21.45,-12.16,-.17,-.05]
+  [21.45,-12.16,-.17,-.05],
+  [9.65,39.95,-2.04,-.12]
 ]
-const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17]])
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17],['#rody',18]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
   {x:25.44,z:gate.z,y:1.67,title:'اعبر البوابة الرئيسية يم الملعب'}
 ]
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
-let renderer,scene,camera,building,traffic,animateSite,sun,guide
+let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
+let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
+let campusLighting,lastLightAt=-1000,smartScreen,loungeStream
+let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=null
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
-let aimFinger=null,stickFinger=null,stickX=0,stickZ=0
+const lookDrag=createLookDrag();let stickFinger=null,stickX=0,stickZ=0,touchMode=mobile,walkHadLock=false,walkUnlockUntil=0,lockEpoch=0
 const key=new Set(),blocks=[],movingDoor=[{},{ }]
 const solid=(x,z,w,d)=>blocks.push({x,z,w,d})
 const dot=new T.Vector3()
-let fallbackTip=false,renderOnce=true,lockedAt=-1000
+let fallbackTip=false,renderOnce=true,lockedAt=-1000,ignoreDriveUnlockUntil=0
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
+let football,footballDoor,footballReturn=null,footballEntering=false
+let onlineDucks,onlineDuckMode=false
 let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
-  club?.stop();pranks?.game.clear()
+  if(football?.active)exitFootball(false)
+  releasePianoSeat();releaseLoungeChair();club?.stop();pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
   const portrait=window.innerWidth/window.innerHeight<.65
@@ -74,7 +98,8 @@ function spawn(which){
   if(ready)objective()
 }
 function warp(f){
-  club.stop();pranks?.game.clear()
+  if(football?.active)exitFootball(false)
+  releasePianoSeat();releaseLoungeChair();club.stop();pranks?.game.clear()
   setupInside()
   floor=f
   Object.assign(player,{x:0,z:-1.53,yaw:0,pitch:0,jump:0,dy:0,sway:0,ground:f*rise})
@@ -84,7 +109,7 @@ function warp(f){
 }
 function setupInside(){
   if(!inside)inside=createInterior(materials,view)
-  inside.floor(0)
+  inside.floor(0);inside.setLoungeDoor(loungeDoorOpen)
 }
 function notice(message){
   clearTimeout(noticeTimer);$('notice').textContent=message
@@ -104,7 +129,7 @@ function objective(){
   $('missionLabel').textContent=data.label
   $('beacon').hidden=!goal
   $('switchStory').textContent=touring?'مهمة التسجيل':'جولة الحرم'
-  $('startText').textContent=registration.state==='register'?'ابدأ يومك الأول':'تابع يومك الجامعي'
+  $('startText').textContent='ابدأ في الساحة العامة'
   $('reset').textContent=registration.state==='register'&&!visited.size&&!registration.hasExtras&&!club.extras?'العودة للبداية':'لعبة جديدة'
   routeX=Infinity;lastMap=0;lastYaw=NaN
 }
@@ -137,21 +162,91 @@ function moveBetweenZones(lastX){
   club.stop();pranks.game.clear()
   objective()
 }
+function setLoungeWatch(mode){
+ const next=(mode==='seat'||mode==='full')&&!!loungeSeatId&&!dialog?mode:null
+ if(next===loungeWatching)return
+ loungeWatching=next;document.body.classList.toggle('lounge-watch',!!next);document.body.classList.toggle('lounge-full',next==='full');clearKeys()
+ smartScreen?.setViewer(next)
+ if(next)releaseWalkLock()
+ renderOnce=true
+}
+function setLoungeChair(id){
+ if(id===loungeSeatId)return
+ if(!id){
+  setLoungeWatch(false);smartScreen?.releaseLectureAudio();if(loungeSeatId===LECTURER)loungeStream?.stop()
+  loungeSeatId=null
+  if(loungeReturn&&indoor()&&floor===loungeReturn.floor)Object.assign(player,loungeReturn.pose)
+  loungeReturn=null;clearKeys();if(camera)eye(0,0);loungeStream?.reconcile();return
+ }
+ const p=chairPosition(id);if(!p||!indoor()||floor!==p.zone)return
+ loungeReturn={pose:{...player},floor};loungeSeatId=id
+ Object.assign(player,{x:p.x,z:p.z,yaw:p.yaw,pitch:-.06,ground:p.y,jump:0,dy:0,sway:0})
+ clearKeys();eye(0,0);loungeStream?.reconcile()
+ notice(id===LECTURER?'مقعد المحاضر · 8 لمشاركة الشاشة':'جلست على الكرسي · E للنهوض')
+}
+function releaseLoungeChair(){
+ if(!loungeSeatId)return
+ if(multiplayer?.connected)multiplayer.sendLounge({type:'lounge-chair',chair:null})
+ setLoungeChair(null)
+}
+function requestLoungeChair(id){
+ if(id&&id!==LECTURER)smartScreen?.primeLectureAudio()
+ if(multiplayer?.connected){if(!multiplayer.sendLounge({type:'lounge-chair',chair:id}))notice('تعذّر حجز الكرسي')}
+ else setLoungeChair(id)
+}
+function toggleLoungeDoor(){
+ const next=!loungeDoorOpen
+ if(multiplayer?.connected){multiplayer.sendLounge({type:'lounge-door',open:next})}
+ else {loungeDoorOpen=next;inside?.setLoungeDoor(next)}
+}
+async function toggleLectureShare(){await loungeStream?.toggle();if(loungeStream?.sharing&&dialog==='menu')closePanel(false);renderOnce=true}
+function receiveLounge(m){
+ if(m.type==='lounge-reset'){loungeStream?.reset();setLoungeChair(null);loungeDoorOpen=true;inside?.setLoungeDoor(true);return}
+ if(m.type==='lounge-door'){loungeDoorOpen=m.open===true;inside?.setLoungeDoor(loungeDoorOpen);return}
+ if(m.type==='lounge-denied'){notice(m.message);if(loungeStream?.sharing)loungeStream.reset();return}
+ if(m.type==='lounge-chair'){if(m.id===multiplayer?.selfId)setLoungeChair(m.chair);loungeStream?.reconcile();return}
+ if(m.type==='lounge-peers'){loungeStream?.reconcile();return}
+ loungeStream?.receive(m)
+}
 function interaction(){
-  if(!active)return
+  if(!active||football?.active)return
+  if(!indoor()&&footballDoor?.near(player))return {kind:'football',label:'⚽ افتح باب الملعب'}
   if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
+  if(loungeSeatId)return {kind:'lounge-stand',label:'انهض من الكرسي'}
+  const virtualPos={...player,zone:floor}
+  if(nearLoungeDoor(virtualPos))return {kind:'lounge-door',label:loungeDoorOpen?'إغلاق باب القاعة':'فتح باب القاعة'}
   const r=roomAt(player,floor)
   if(!r)return
+  if(r.id===LOUNGE_ID){
+    const occupied=new Set(multiplayer?.loungePeers?.map(p=>p.chair).filter(Boolean)||[])
+    const chair=nearestLoungeChair(virtualPos,occupied)
+    if(chair)return {kind:'lounge-chair',chair:chair.id,label:chair.id===LECTURER?'اجلس بمقعد المحاضر':'اجلس على الكرسي'}
+    return
+  }
   if(r.office){
     if(Math.abs(player.x-r.x)<1.75&&player.z>r.z-.12&&player.z<r.z+2.4)
       return {r,label:r.type==='registration'?'تحدّث مع موظفة التسجيل':'تحدّث مع موظف المالية'}
   }else if(player.z<r.z+4.22)return {r,label:(visited.has(r.id)?'مراجعة الدرس':'اجلس للمحاضرة')+' · '+r.id}
 }
+function currentSmartClass(){
+  if(!active||!indoor()||football?.active)return null
+  const r=roomAt(player,floor);if(!r||r.office)return null
+  return inside.floor(floor).units.find(u=>u.r===r&&u.board)||null
+}
+function smartClass(){return dialog?null:currentSmartClass()}
+function openSmartScreen(){
+ const u=smartClass();if(!u||!smartScreen)return
+ showPanel('smartScreen');smartScreen.open(u.board,u.r.name,u.r.id);renderOnce=true
+}
 function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
-  if(['cat','guitar','deskTech'].includes(action.kind))return club.use(action)
+  if(action.kind==='football')return enterFootball()
+  if(action.kind==='lounge-door')return toggleLoungeDoor()
+  if(action.kind==='lounge-chair')return requestLoungeChair(action.chair)
+  if(action.kind==='lounge-stand')return requestLoungeChair(null)
+  if(['cat','guitar','deskTech','pianist'].includes(action.kind))return club.use(action)
   if(action.student)return pranks.chat(action.student)
   if(action.kind){
     showPanel('campusTalk')
@@ -162,9 +257,7 @@ function use(){
   if(r.office)return openDesk(r.type)
   heldPosition={...player}
   const {seat,yaw}=inside.floor(floor).units.find(u=>u.r===r).seat
-  Object.assign(player,{x:r.x+seat[0],z:r.z+seat[1],yaw,pitch:.06})
-  camera.position.set(player.x,floor*rise+1.15,player.z)
-  camera.rotation.set(player.pitch,-yaw,0,'YXZ')
+  if(r.id!==LOUNGE_ID){Object.assign(player,{x:r.x+seat[0],z:r.z+seat[1],yaw,pitch:.06});camera.position.set(player.x,floor*rise+1.15,player.z);camera.rotation.set(player.pitch,-yaw,0,'YXZ')}
   inside.update(floor,player,elapsed)
   showPanel('lesson');renderOnce=true
   lesson(r,()=>{
@@ -179,7 +272,7 @@ function use(){
 function openDesk(kind){
   if(dialog)closePanel(false)
   clearKeys();dialog='desk';sound.mute(true);sampleStart=frames=0
-  if(document.pointerLockElement)document.exitPointerLock()
+  releaseWalkLock()
   registration.open(kind)
 }
 function routeTo(target){
@@ -272,7 +365,7 @@ function eye(dt,move){
   p.walk+=move*3.78
   p.sway=approach(p.sway,headBob&&move>.002&&p.jump===0?1:0,13,dt)
   const offset=Math.cos(p.walk)*.011*p.sway
-  camera.position.set(x+Math.cos(p.yaw)*offset,1.635+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
+  camera.position.set(x+Math.cos(p.yaw)*offset,(pianoSeated||loungeSeatId?1.14:1.635)+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
   camera.rotation.set(p.pitch,-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }
@@ -300,6 +393,7 @@ function respawn(){
 let nearRoad=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
+  if(pianoSeated||loungeSeatId){p.jump=p.dy=0;p.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*horizontalGain)*dt;p.pitch=clamp(p.pitch+(k('PageUp')-k('PageDown'))*dt*1.3,-1.46,1.46);eye(dt,0);return}
   if(!active||pranks?.game.ending){eye(dt,0);return}
   const x=k('KeyD')-k('KeyA')+stickX
   const z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
@@ -308,6 +402,10 @@ function walk(dt){
   const speed=k('KeyC')?1.5:k('ShiftLeft')||k('ShiftRight')?5.75:3.16
   const step=dt*speed/Math.max(1,Math.hypot(x,z))
   const lastX=p.x,lastZ=p.z
+  if(indoor()&&!loungeDoorOpen&&Math.hypot(x,z)>.1&&nearLoungeDoor({...p,zone:floor})){
+    loungeDoorOpen=true;inside?.setLoungeDoor(true)
+    if(multiplayer?.connected)multiplayer.sendLounge({type:'lounge-door',open:true})
+  }
   p.x+=step*(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))
   p.z+=step*(x*Math.sin(p.yaw)-z*Math.cos(p.yaw))
   p.dy-=dt*14.62;p.jump=Math.max(0,p.jump+p.dy*dt)
@@ -315,7 +413,7 @@ function walk(dt){
   if(indoor()){
     resolve(inside.floor(floor).obstacles)
   }else{
-    resolve(blocks);resolve(movingDoor)
+    resolve(blocks);resolve(movingDoor);
     if(traffic.impact(p))return roadAccident()
     resolve(traffic.cars)
     const [west,north,east,south]=campusBounds
@@ -331,8 +429,40 @@ function walk(dt){
   checkTask()
 }
 let lastHead=NaN,lastMap=0,lastYaw=NaN,routeX=Infinity,routeZ=Infinity,routeGoal,route=[],metresText=''
+function socialContext(){
+ if(!active||football?.active||dialog||pianoSeated||pranks?.game.ending)return {artist:false,peer:null}
+ return {artist:!indoor()&&club.nearMusician(),peer:multiplayer?.nearbyPeer()||null}
+}
+function onlineDuckAction(){
+ // Only the local rubber-duck collectibles change color, never other avatars.
+ if(!onlineDuckMode||!multiplayer?.connected||!active||dialog||indoor()||pianoSeated)return
+ if(onlineDucks.count===onlineDucks.total){onlineDucks.reset();notice('جولة جديدة · لوّن البطّات');return}
+ if(!onlineDucks.paintNearby(player)){notice('اقترب من بطّة حتى تلوّنها');return}
+ sound.effect('duck');notice(onlineDucks.count===onlineDucks.total?'لوّنت كل البطّات!':'لوّنت بطّة · '+onlineDucks.count+' / '+onlineDucks.total)
+}
+function updateOnlineDuckActions(){
+ if(!multiplayer?.connected)onlineDuckMode=false
+ const enabled=onlineDuckMode&&active&&!dialog&&!indoor()&&!pianoSeated
+ const b=$('onlineDuckPaint');b.hidden=!enabled||!(onlineDucks?.canPaint(player)||onlineDucks?.count===onlineDucks?.total)
+ if(!b.hidden)b.textContent=onlineDucks.count===onlineDucks.total?'🦆 جولة جديدة':'🎨 لوّن البطّة · '+onlineDucks.count+'/'+onlineDucks.total
+}
+function updateSocialActions(){
+ const {artist,peer}=socialContext();$('socialActions').hidden=!artist&&!peer
+ $('socialClap').hidden=!artist;$('socialWave').hidden=!artist&&!peer
+}
+function socialGesture(kind){
+ const {artist,peer}=socialContext(),now=performance.now()
+ if(now-lastEmote<2400)return
+ if(kind==='clap'&&!artist||kind==='wave'&&!artist&&!peer)return
+ const target=kind==='clap'||!peer?'musician':peer.id
+ if(multiplayer?.connected&&!multiplayer.sendGesture(kind,target))return notice('تعذّر إرسال الحركة')
+ lastEmote=now;firstPersonGestures?.play(kind)
+ if(kind==='clap'){sound.clap();notice('صفّقت للعازف')}else notice( target==='musician'?'حيّيت العازف':'حيّيت '+peer.name)
+}
 function hud(){
   const p=player,target=goal
+  if(multiplayer?.connected){$('kitBar').hidden=false;$('held').textContent='الحقيبة';$('gear').setAttribute('aria-label','حقيبة الطالب')}
+  else $('kitBar').hidden=!registration.gearCount
   if(p.yaw!==lastHead){
     heading(p.yaw);lastHead=p.yaw
   }
@@ -349,11 +479,18 @@ function hud(){
       lastYaw=p.yaw
     }
     lastMap=elapsed
+    const nameplate=$('rodyLabel'),marker=active&&!indoor()?club.aimRody(camera):null;nameplate.hidden=!marker;if(marker){nameplate.textContent=club.pianistName;nameplate.style.left=`${marker.x*100}%`;nameplate.style.top=`${marker.y*100}%`}
+    updateSocialActions();updateOnlineDuckActions()
     const action=interaction()
     const button=$('use')
+    const classroom=smartClass();smartScreen?.updateClass(classroom);$('smartOpen').hidden=!classroom
+    $('smartOpenLabel').textContent=smartScreen?.hasShared?'🖥 مشاهدة العرض المشترك':'🖥 شاشة ذكية'
+    $('loungeWatch').hidden=$('loungeFullWatch').hidden=!loungeSeatId;
+    $('loungeWatchLabel').textContent=loungeSeatId===LECTURER?'إخفاء الأزرار':'مشاهدة من المقعد';
+    $('loungeShare').hidden=loungeSeatId!==LECTURER||!multiplayer?.connected;$('loungeShareLabel').textContent=loungeStream?.sharing?(loungeStream.sharingAudio?'إيقاف العرض · 🔊':'إيقاف العرض · بدون صوت'):'مشاركة شاشة المحاضر'
     if(button.hidden===!!action)button.hidden=!action
     if(action&&button.lastElementChild.textContent!==action.label)button.lastElementChild.textContent=action.label
-    if(active&&!mobile){
+    if(active&&!touchMode){
       const hint=$('dragTip')
       hint.classList.toggle('on',fallbackTip&&!action)
       if(fallbackTip&&!hint.textContent)hint.textContent='انقر داخل المشهد لتثبيت الماوس'
@@ -392,32 +529,70 @@ function wakeAudio(){
   if(!muted)sound.resume()
   sound.mute(muted||!!dialog)
 }
-async function lockMouse(){
-  if(document.pointerLockElement===game||lockPending||dialog)return
-  lockPending=true
-  try{
-    try{
-      await game.requestPointerLock({unadjustedMovement:true})
-    }catch{
-      if(!dialog&&active)await game.requestPointerLock()
-    }
-  }catch{fallbackTip=true}
-  finally{lockPending=false}
+function releaseWalkLock(){walkUnlockUntil=performance.now()+850;lockEpoch++;lockPending=false;walkHadLock=false;try{if(document.pointerLockElement===game)document.exitPointerLock()}catch{}}
+function notePointer(e){
+ if(e.pointerType==='touch'||e.pointerType==='pen'){touchMode=true;document.body.classList.add('touch-walking');edgeTurn=0;if(!arcade?.active&&(document.pointerLockElement===game||lockPending))releaseWalkLock()}
+ else if(e.pointerType==='mouse'&&!e.sourceCapabilities?.firesTouchEvents&&!matchMedia('(pointer:coarse)').matches){touchMode=false;document.body.classList.remove('touch-walking')}
 }
-function play(lock=!mobile){
-  closePanel(false);active=true;$('launch').hidden=true
+async function lockMouse(){
+  if(touchMode||document.pointerLockElement===game||lockPending||dialog||arcade?.active)return
+  if(typeof game.requestPointerLock!=='function'){fallbackTip=true;return}
+  const epoch=++lockEpoch;lockPending=true
+  try{
+    try{await game.requestPointerLock({unadjustedMovement:true})}catch{if(epoch===lockEpoch&&!touchMode&&!dialog&&active&&!arcade?.active)await game.requestPointerLock()}
+  }catch{if(epoch===lockEpoch)fallbackTip=true}
+  finally{if(epoch===lockEpoch){lockPending=false;if(document.pointerLockElement!==game)fallbackTip=true}}
+  if(epoch!==lockEpoch||touchMode||dialog){if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}
+}
+function enterFootball(){
+  if(football?.active||footballEntering||!footballDoor?.near(player)||indoor()||dialog)return
+  if(!multiplayer?.connected){notice('اتصل بالأونلاين حتى تدخل الملعب');return}
+  footballEntering=true;footballDoor.open();notice('⚽ تفضّل إلى ملعب الأونلاين')
+  const save={...player}
+  setTimeout(()=>{
+    footballEntering=false;footballDoor.close()
+    if(!active||dialog||!multiplayer?.connected||!footballDoor.near(player))return
+    releasePianoSeat();club.stop();pranks.game.clear();pranks.game.equip(null);onlineDuckMode=false
+    footballReturn=save;clearKeys();football.enter();smartScreen?.hideWorld();$('use').hidden=true;$('smartOpen').hidden=true;$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true
+    football.walk(0,key,0,0,0,horizontalGain);renderOnce=true
+  },390)
+}
+function exitFootball(relock=true){
+ if(!football?.active)return
+ football.leave();clearKeys();if(footballReturn)Object.assign(player,footballReturn);footballReturn=null
+ if(camera)eye(0,0);renderOnce=true
+ if(relock)notice('رجعت إلى ساحة الجامعة')
+}
+function setPianoSeat(holder,self){
+  club.setSeat(holder,self)
+  if(self&&!pianoSeated){
+    seatedReturn={x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,ground:player.ground};pianoSeated=true
+    player.x=rody.x;player.z=rody.z;player.yaw=Math.PI-rody.yaw;player.pitch=-.25;player.jump=player.dy=0;clearKeys();eye(0,0);notice('رودي سلّمك البيانو · اعزف بنفسك');openLiveInstrument()
+  }else if(!self&&pianoSeated){
+    liveInstrument?.releaseAll();if(dialog==='livePianoPanel')closePanel(false);pianoSeated=false;if(seatedReturn)Object.assign(player,seatedReturn);seatedReturn=null;clearKeys();eye(0,0)
+  }
+}
+function openLiveInstrument(){if(!pianoSeated)return;showPanel('livePianoPanel');sound.resume();sound.mute(muted)}
+function releasePianoSeat(){if(pianoSeated){liveInstrument?.releaseAll();multiplayer?.requestSeat(false);setPianoSeat(null,false)}}
+function play(lock=!touchMode,joinPublic=true){
+  const first=!active;closePanel(false);active=true;$('launch').hidden=true
   document.body.classList.add('playing')
-  if(lock)lockMouse()
+  if(lock&&!touchMode)lockMouse()
   wakeAudio()
+  if(first&&joinPublic)multiplayer?.autoPublic()
 }
 function clearKeys(){
-  key.clear();aimFinger=null;stickFinger=null;stickX=stickZ=edgeTurn=0
-  $('stick').firstElementChild.style.transform=''
+  key.clear();const aim=lookDrag.clear(),stick=stickFinger;stickFinger=null;stickX=stickZ=edgeTurn=0;
+  safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
-  clearKeys();if(dialog)$(dialog).hidden=true
+  setLoungeWatch(false);smartScreen?.hideWorld()
+  if(dialog==='smartScreen'&&id!=='smartScreen')smartScreen?.close()
+  $('smartOpen').hidden=true;$('loungeShare').hidden=true
+  if(football?.active&&!['menu','onlinePanel'].includes(id)){exitFootball(false)}
+  clearKeys();firstPersonGestures?.clear();$('socialActions').hidden=true;$('onlineDuckPaint').hidden=true;if(dialog)$(dialog).hidden=true
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
-  if(document.pointerLockElement)document.exitPointerLock()
+  releaseWalkLock()
   if(id==='mapScreen'){
     drawMap(true,routeTo(goal))
     $('progress').textContent='الحضور  '+visited.size+' من '+lessons.length+'   ·   '+$('goal').textContent
@@ -426,7 +601,10 @@ function showPanel(id){
 }
 function closePanel(relock=true){
   if(!dialog)return
+  if(dialog==='smartScreen')smartScreen?.close()
   if(dialog==='desk')return registration.close()
+  if(dialog==='locationMarker')locationMarker?.cancel()
+  if(dialog==='livePianoPanel')liveInstrument?.releaseAll()
   if(dialog==='lesson'){
     Object.assign(player,heldPosition);heldPosition=null;eye(0,0)
   }
@@ -447,6 +625,7 @@ async function fullscreen(){
   }catch{notice('وضع ملء الشاشة غير متاح في هذا المتصفح')}
 }
 function look(dx,dy,touch=false){
+ if(arcade?.active)return
   // Relative mouse motion is already a distance, independent of frame rate.
   const scale=touch?.00455:.00215
   player.yaw+=dx*scale*horizontalGain
@@ -484,10 +663,23 @@ function readOptions(){
   }
   read()
 }
+function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.ending)return;if(!active)play(false);locationMarker?.open()}
 function inputs(){
+  applyShortcutBadges(document)
+  $('socialWave').onclick=()=>socialGesture('wave');$('socialClap').onclick=()=>socialGesture('clap')
   if(mobile)$('showWallet').textContent='محفظة الطالب'
-  $('play').onclick=()=>play()
+  $('play').onclick=e=>{notePointer(e);play(!touchMode)}
+  $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
   $('use').onclick=use
+  $('smartOpen').onclick=openSmartScreen
+  $('loungeWatch').onclick=()=>setLoungeWatch('seat')
+  $('loungeFullWatch').onclick=()=>setLoungeWatch('full')
+  $('lectureViewerBack').onclick=()=>{setLoungeWatch(false);if(!touchMode)lockMouse()}
+  $('lectureViewerRotate').onclick=()=>smartScreen?.rotateViewer()
+  $('lectureViewerSound').onclick=()=>smartScreen?.toggleWorldSound()
+  $('loungeShare').onclick=toggleLectureShare
+  $('smartWorldSound').onclick=()=>{if(!smartScreen?.toggleWorldSound())openSmartScreen()}
+  $('smartBoardFill').onclick=()=>smartScreen?.toggleBoardFill()
   $('respawn').onclick=respawn
   $('showWallet').onclick=$('wallet').onclick=()=>openDesk('wallet')
   $('switchStory').onclick=()=>{
@@ -511,7 +703,7 @@ function inputs(){
   }
   $('newGame').onclick=restart
   function restart(){
-    clearStudy();club.reset();registration.reset();pranks.reset();touring=false
+    multiplayer?.leave();multiplayer?.resetAuto();clearStudy();club.reset();registration.reset();pranks.reset();touring=false
     spawn(0);task=0;objective();clearKeys();closePanel(false)
     doorOpen=0;doorWasOpen=false;active=false
     $('launch').hidden=false;document.body.classList.remove('playing','immersive');sound.mute(true)
@@ -527,66 +719,124 @@ function inputs(){
     spawn(Number(el.dataset.spawn));play()
   }
   for(const el of document.querySelectorAll('.overlay'))el.onclick=e=>{if(e.target===el&&dialog!=='roadDeath')closePanel()}
+  window.addEventListener('pointerdown',notePointer,true)
   document.addEventListener('pointerlockchange',()=>{
-    edgeTurn=0
+    if(arcade?.active)return;edgeTurn=0
     if(document.pointerLockElement===game){
-      lockedAt=performance.now();fallbackTip=false;aimFinger=null
-      if(dialog)document.exitPointerLock()
+      if(touchMode||dialog){releaseWalkLock();return}
+      walkHadLock=true;lockedAt=performance.now();lockPending=false;fallbackTip=false;safeRelease(game,lookDrag.clear());return
     }
-    if(!document.pointerLockElement&&active&&!dialog)showPanel('menu')
+    const had=walkHadLock;walkHadLock=false;lockPending=false
+    if(loungeWatching)return
+    if(pauseAfterUnlock({hadLock:had,active,dialog,touch:touchMode,arcade:arcade?.active,now:performance.now(),ignoreUntil:Math.max(walkUnlockUntil,ignoreDriveUnlockUntil)}))showPanel('menu')
+    else if(active&&!dialog&&!touchMode)fallbackTip=true
   })
-  document.addEventListener('pointerlockerror',()=>{if(document.pointerLockElement!==game)fallbackTip=true})
+  document.addEventListener('pointerlockerror',()=>{if(document.pointerLockElement!==game&&!touchMode){lockPending=false;fallbackTip=true}})
   document.addEventListener('mousemove',e=>{
-    if(!active||dialog)return
+    if(!active||dialog||touchMode||arcade?.active||loungeWatching)return
     if(document.pointerLockElement===game){
-      // Some Windows browsers report the cursor warp to the screen centre
-      // as real mouse motion during pointer capture.
       if(e.isTrusted&&performance.now()-lockedAt<220&&Math.hypot(e.movementX,e.movementY)>100)return
       look(e.movementX,e.movementY)
-    }else if(!mobile&&!lockPending&&fallbackTip){
-      edgeTurn=0
-      if(e.target!==game||e.sourceCapabilities?.firesTouchEvents)return
+    }else if(!lockPending&&fallbackTip){
+      edgeTurn=0;if(e.target!==game||e.sourceCapabilities?.firesTouchEvents)return
       look(e.movementX,e.movementY)
       const margin=Math.min(innerWidth*.06,65)
       edgeTurn=clamp((e.clientX-innerWidth+margin)/margin,0,1)*2-clamp((margin-e.clientX)/margin,0,1)*2
     }
   })
-  game.onpointerleave=()=>{edgeTurn=0}
-  game.oncontextmenu=e=>e.preventDefault()
-  game.onpointerdown=e=>{
-    if(dialog||!ready)return
-    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active)pranks.game.fire()
-    if(!active||e.pointerType==='mouse'&&!document.pointerLockElement)play(e.pointerType==='mouse')
-    if(e.pointerType!=='mouse'&&!document.pointerLockElement&&aimFinger===null){
-      aimFinger={id:e.pointerId,x:e.clientX,y:e.clientY};game.setPointerCapture(e.pointerId)
+  game.onpointerleave=()=>{edgeTurn=0};game.oncontextmenu=e=>e.preventDefault()
+  game.addEventListener('pointerdown',e=>{
+    if(arcade?.active||dialog||!ready)return
+    if(loungeWatching){if(e.pointerType==='touch'||e.pointerType==='pen'){e.preventDefault();setLoungeWatch(false)}return}
+    if(e.pointerType==='touch'||e.pointerType==='pen'){
+      e.preventDefault();notePointer(e);if(!active)play(false);
+      if(lookDrag.begin(e.pointerId,e.clientX,e.clientY,{replace:e.isPrimary===true}))safeCapture(game,e.pointerId);return
     }
-  }
-  game.onpointermove=e=>{
-    if(aimFinger?.id!==e.pointerId||document.pointerLockElement||dialog)return
-    look(e.clientX-aimFinger.x,e.clientY-aimFinger.y,true);aimFinger.x=e.clientX;aimFinger.y=e.clientY
-  }
-  game.onlostpointercapture=game.onpointerup=e=>{if(e.pointerId===aimFinger?.id)aimFinger=null}
+    if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===game&&active){if(football?.active)return;if(!multiplayer?.connected)pranks.game.fire();return}
+    if(!active||!document.pointerLockElement)play(!touchMode)
+  },{passive:false})
+  // Listen at window level too: Android can lose capture when another finger lands
+  // on a HUD button, or when a touch stream is cancelled by the OS.
+  window.addEventListener('pointermove',e=>{
+    if(arcade?.active||dialog||!active||!touchMode||!['touch','pen'].includes(e.pointerType))return
+    if(lookDrag.id===null&&e.target===game&&e.buttons>0&&e.pointerId!==stickFinger){lookDrag.begin(e.pointerId,e.clientX,e.clientY);return}
+    const delta=lookDrag.move(e.pointerId,e.clientX,e.clientY);if(!delta)return
+    if(e.cancelable)e.preventDefault();look(delta.dx,delta.dy,true)
+  },{passive:false,capture:true})
+  const endLook=e=>{if(lookDrag.end(e.pointerId))safeRelease(game,e.pointerId)}
+  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,endLook,true)
+  game.addEventListener('lostpointercapture',e=>lookDrag.end(e.pointerId))
   window.addEventListener('keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey||!ready)return
-    const c=e.code
+    if(arcade?.active||e.altKey||e.ctrlKey||e.metaKey||!ready)return
+    if(!active&&e.target?.closest?.('#launch select,#launch button'))return
+    const c=e.code,editable=!!e.target?.closest?.('input,textarea,select,[contenteditable=true]')
+    if(editable&&c!=='Escape')return
+    if(loungeWatching){
+      if(!e.repeat&&(c==='KeyH'||c==='Escape')){e.preventDefault();setLoungeWatch(false);if(c==='KeyH'&&!touchMode)lockMouse()}
+      else if(!e.repeat&&(c==='Digit9'||c==='Numpad9')){e.preventDefault();setLoungeWatch(loungeWatching==='full'?'seat':'full')}
+      else if(!e.repeat&&c==='KeyR'&&loungeWatching==='full'){e.preventDefault();smartScreen?.rotateViewer()}
+      else if(!e.repeat&&c==='Digit7'){e.preventDefault();smartScreen?.toggleWorldSound()}
+      else if(!e.repeat&&(c==='Digit8'||c==='Numpad8')&&loungeSeatId===LECTURER&&loungeStream?.sharing){e.preventDefault();toggleLectureShare()}
+      return
+    }
+    if(!dialog&&active&&!e.repeat&&loungeSeatId){if(c==='KeyH'){e.preventDefault();setLoungeWatch('seat');return}if(c==='Digit9'||c==='Numpad9'){e.preventDefault();setLoungeWatch('full');return}}
+    const trigger=id=>{e.preventDefault();return clickShortcut(document,id)}
+    if(!dialog&&active&&football?.active){
+      const footballButton=footballShortcutButtons[c]
+      if(footballButton){e.preventDefault();if(!e.repeat)clickShortcut(document,footballButton);return}
+      if(c==='KeyT'||c==='KeyC'||c==='KeyQ'){e.preventDefault();return}if(['KeyN','KeyL','KeyB','KeyM','KeyK','KeyY','KeyX','KeyZ'].includes(c))return}
+    if(dialog==='droneFlight'){if(c==='Escape'){e.preventDefault();markerFlight?.close()}return}
+    if(dialog==='livePianoPanel'){if(c==='Escape'){e.preventDefault();closePanel(false)}else if(!e.repeat&&instrumentShortcutButtons[c])trigger(instrumentShortcutButtons[c]);return}
+    if(dialog==='onlinePanel'){
+      if(c==='Escape'||c==='KeyO'){e.preventDefault();closePanel(false)}
+      else if(!e.repeat&&onlineShortcutButtons[c])trigger(onlineShortcutButtons[c])
+      return
+    }
+    if(dialog==='pianoPanel'){
+      if(c==='Escape'){e.preventDefault();closePanel()}
+      else if(!e.repeat&&pianoShortcutButtons[c])trigger(pianoShortcutButtons[c])
+      else if(!e.repeat&&/^Digit[1-3]$/.test(c)){e.preventDefault();document.querySelectorAll('#pianoTracks .piano-track')[Number(c.slice(-1))-1]?.click()}
+      return
+    }
+    if(dialog==='smartScreen'){if(c==='Escape'){e.preventDefault();closePanel(false)}return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit8'||c==='Numpad8')&&loungeSeatId===LECTURER){e.preventDefault();toggleLectureShare();return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit7'||c==='Numpad7')&&smartClass()&&!$('smartWorldSound').hidden){e.preventDefault();if(!smartScreen?.toggleWorldSound())openSmartScreen();return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit0'||c==='Numpad0')&&!$('smartBoardFill').hidden){e.preventDefault();smartScreen?.toggleBoardFill();return}
+    if(!dialog&&active&&!e.repeat&&(c==='Digit6'||c==='Numpad6')&&smartClass()){e.preventDefault();openSmartScreen();return}
+    if(dialog==='locationMarker'){if(c==='Escape'){e.preventDefault();closePanel()}return}
     if(e.repeat)return
     if(dialog==='roadDeath'){
       if(c==='KeyR'||c==='Enter'||c==='Space'){e.preventDefault();respawn()}
       return
     }
+    if(dialog==='studentBag'){if(c==='Escape'||c==='KeyQ'){e.preventDefault();closePanel()}return}
     if(dialog==='whisper'||dialog==='satchel'){
       if(c==='Escape'||(dialog==='satchel'&&c==='KeyQ')){e.preventDefault();closePanel()}
       return
     }
     if(dialog==='desk'||pranks.game.ending)return
+    if(!dialog&&!e.repeat){
+      if(active&&multiplayer?.connected&&c==='KeyQ'){e.preventDefault();showPanel('studentBag');return}
+      if(!active&&c==='Enter'){e.preventDefault();play(true);return}
+      if(!active&&c==='KeyI'){e.preventDefault();multiplayer?.leave();play(true,false);return}
+      if(walkShortcutButtons[c]){trigger(walkShortcutButtons[c]);return}
+      if(c==='KeyJ'){e.preventDefault();if(multiplayer?.connected)clickShortcut(document,'onlineListenHud');else multiplayer?.open();return}
+      if(c==='KeyV'){e.preventDefault();if(multiplayer?.connected)clickShortcut(document,'onlineVoiceHud');else multiplayer?.open();return}
+      if(c==='KeyK'){e.preventDefault();if(pianoSeated)openLiveInstrument();else {const a=club.nearby();if(a?.kind==='pianist')club.use(a);else notice('اقترب من البيانو حتى تعزف')}return}
+    }
+    if(dialog==='menu'&&c==='KeyB'){e.preventDefault();openDesk('wallet');return}
     if(c==='Escape'||c==='KeyP'){
       if(dialog)closePanel()
       else showPanel('menu')
       return
     }
     if(dialog==='lesson'||dialog==='confirmReset'||dialog==='terminal'||dialog==='campusTalk')return
-    if(!dialog&&active&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
+    if(!dialog&&active&&multiplayer?.connected&&c==='KeyT'&&onlineDuckMode){e.preventDefault();onlineDuckAction();return}
+    if(!dialog&&active&&!multiplayer?.connected&&c==='KeyT'&&pranks.game.held==='blaster'){pranks.game.fire();return}
+    if(!dialog&&active&&!multiplayer?.connected&&/^(KeyQ|KeyT|Digit[0-4])$/.test(c))return pranks.key(c)
     if(c==='KeyE'&&!dialog){e.preventDefault();return use()}
+    if(c==='KeyN'&&!dialog){e.preventDefault();return phone?.open()}
+    if(c==='KeyL'&&!dialog){e.preventDefault();return openLocationMarker()}
     if(c==='KeyB'&&!dialog)return openDesk('wallet')
     if(c==='KeyM'){
       if(dialog==='mapScreen')closePanel()
@@ -603,30 +853,36 @@ function inputs(){
     key.add(c)
   })
   window.addEventListener('keyup',e=>key.delete(e.code))
-  window.addEventListener('blur',()=>{
-    clearKeys();if(active&&!dialog)showPanel('menu')
-  })
+  window.addEventListener('blur',()=>{clearKeys();if(arcade?.active)return;if(active&&!dialog&&!touchMode&&walkHadLock)showPanel('menu')})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();if(!arcade?.active&&document.pointerLockElement===game)releaseWalkLock()}})
   const stick=$('stick')
-  stick.onpointerdown=e=>{
-    stickFinger=e.pointerId;stick.setPointerCapture(e.pointerId);stick.onpointermove(e)
-  }
-  stick.onpointermove=e=>{
-    if(stickFinger!==e.pointerId)return
-    const r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width*.5,z=e.clientY-r.y-r.height*.5
-    const l=Math.max(r.width*.34,Math.hypot(x,z))
-    stickX=x/l;stickZ=z/l
-    stick.firstElementChild.style.transform='translate('+stickX*r.width*.32+'px,'+stickZ*r.width*.32+'px)'
-  }
-  stick.onlostpointercapture=()=>{stickFinger=null;stickX=stickZ=0;stick.firstElementChild.style.transform=''}
-  $('jump').onpointerdown=()=>{if(!player.jump)player.dy=4.57}
-  $('run').onpointerdown=e=>{key.add('ShiftLeft');$('run').setPointerCapture(e.pointerId)}
-  $('run').onlostpointercapture=()=>key.delete('ShiftLeft')
+  function moveStick(e){if(stickFinger!==e.pointerId)return;if(e.cancelable)e.preventDefault();const r=stick.getBoundingClientRect(),x=e.clientX-r.x-r.width*.5,z=e.clientY-r.y-r.height*.5,l=Math.max(r.width*.34,Math.hypot(x,z));stickX=x/l;stickZ=z/l;stick.firstElementChild.style.transform='translate('+stickX*r.width*.32+'px,'+stickZ*r.width*.32+'px)'}
+  function endStick(e){if(stickFinger!==e.pointerId)return;stickFinger=null;stickX=stickZ=0;stick.firstElementChild.style.transform='';safeRelease(stick,e.pointerId)}
+  stick.addEventListener('pointerdown',e=>{if(dialog||arcade?.active||stickFinger!==null)return;e.preventDefault();notePointer(e);stickFinger=e.pointerId;safeCapture(stick,e.pointerId);moveStick(e)},{passive:false})
+  window.addEventListener('pointermove',moveStick,{passive:false,capture:true})
+  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endStick,true);stick.addEventListener('lostpointercapture',endStick)
+  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(!player.jump)player.dy=4.57}}
+  let runId=null;$('run').onpointerdown=e=>{if(!active||dialog||arcade?.active)return;e.preventDefault();runId=e.pointerId;key.add('ShiftLeft');safeCapture($('run'),e.pointerId)}
+  const endRun=e=>{if(runId!==e.pointerId)return;runId=null;key.delete('ShiftLeft');safeRelease($('run'),e.pointerId)};for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endRun,true);$('run').addEventListener('lostpointercapture',endRun)
   window.addEventListener('resize',resolution)
 }
 let previous=0
 function tick(now){
   const dt=clamp((now-previous)/1000,.001,.085);previous=now
   requestAnimationFrame(tick)
+  // Update light and the clock even when movement is paused. No extra animation network traffic.
+  if(campusLighting&&now-lastLightAt>250){lastLightAt=now;campusLighting.update()}
+  if(arcade?.active){arcade.frame(dt);return}
+  if(dialog==='droneFlight'){if(renderOnce){markerFlight?.invalidate();renderOnce=false}markerFlight?.frame(dt);return}
+  if(football?.active){
+    if(!multiplayer?.connected){exitFootball(false)}
+    else{
+      football.frame(dt,now)
+      if(!dialog)football.walk(dt,key,stickX,stickZ,edgeTurn,horizontalGain)
+      if(!dialog||renderOnce){if(camera.parent!==football.scene)football.scene.add(camera);multiplayer.frame(dt,scene,FOOTBALL.zone,football.teams,SPORT_VIEW);renderer.render(football.scene,camera);renderOnce=false}
+      return
+    }
+  }
   if(dialog&&!renderOnce)return
   if(!dialog){
     performanceSample(now)
@@ -649,9 +905,14 @@ function tick(now){
     hud()
   }
   const world=indoor()?inside.scene:scene
+  firstPersonGestures?.frame(now)
   if(camera.parent!==world)world.add(camera)
-  if(!dialog)pranks.game.update(dt,elapsed,world)
+  if(multiplayer?.connected&&pranks.game.held)pranks.game.equip(null)
+  if(!dialog){pranks.game.update(dt,elapsed,world);onlineDucks?.update(elapsed,onlineDuckMode&&!!multiplayer?.connected&&!indoor())}
+  football?.frame(dt,now,!!multiplayer?.connected)
+  multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null,!!loungeWatching)
   renderer.render(world,camera)
+  smartScreen?.frame(camera,game.clientWidth,game.clientHeight,!dialog&&indoor())
   renderOnce=false
 }
 async function init(){
@@ -662,21 +923,26 @@ async function init(){
   scene.fog=new T.FogExp2(0xecdac1,.009)
   camera=new T.PerspectiveCamera(62,1,.042,275)
   const startPoint=entryLinks.get(location.hash)??0
-  spawn(startPoint);skyDome(scene)
-  scene.add(new T.HemisphereLight(0xdfefff,0xdac6b1,1.72))
+  spawn(startPoint);const sky=skyDome(scene)
+  const ambient=new T.HemisphereLight(0xdfefff,0xdac6b1,1.72);scene.add(ambient)
   sun=new T.DirectionalLight(0xfff5e9,3.22)
   sun.position.set(42,54,46);sun.target.position.set(10,0,11)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-48,right:48,top:52,bottom:-62,near:.3,far:145})
   sun.shadow.normalBias=.031;sun.shadow.bias=-.000125
   scene.add(sun,sun.target)
+  // Soft decorative nighttime fill, without additional shadow maps.
+  const nightFill=new T.DirectionalLight(0xffe3bb,0)
+  nightFill.position.set(-5,7,12);scene.add(nightFill)
   readOptions()
   setQuality()
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
   building=college(scene,solid,m)
-  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective})
+  campusLighting=createCampusLighting({sky,sun,ambient,nightFill,fog:scene.fog,building,materials:m,clock:$('campusTime'),onTime:t=>{inside?.setNight(t.night);phone?.setTime(t.label)}});campusLighting.update()
+  club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
   animateSite=site(scene,solid,m)
+  footballDoor=createFootballDoor(scene)
   bakeCourtyard(scene,blocks)
   traffic=buildStreet(scene,solid)
   club.load()
@@ -688,10 +954,73 @@ async function init(){
   })
   pranks=createPranks({
     scene,camera,player,sound,notice,mobile,groundAt,student:registration,
-    canPlay:()=>active&&!dialog&&!pranks.game.ending,
+    canEquip:()=>!multiplayer?.connected,
+    canPlay:()=>active&&!dialog&&!multiplayer?.connected&&!pranks.game.ending,
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
+  const originalBag=$('gear').onclick
+  $('gear').onclick=()=>{if(active&&!dialog&&multiplayer?.connected&&!football?.active)showPanel('studentBag');else originalBag?.()}
+  $('studentBagPhone').onclick=()=>{closePanel(false);phone?.open()}
+  $('studentBagWallet').onclick=()=>{closePanel(false);openDesk('wallet')}
+  $('studentBagMap').onclick=()=>{closePanel(false);showPanel('mapScreen')}
+  onlineDucks=createDucks(scene,{painting:true})
+  $('onlineDuckPaint').onclick=onlineDuckAction
+  $('colorPrank').onclick=()=>{
+    if(!ready||arcade?.active||dialog)return
+    if(multiplayer?.connected){
+      pranks.game.equip(null);onlineDuckMode=!onlineDuckMode
+      if(onlineDuckMode){onlineDucks.reset();notice('🎨 تحدي الألوان · اقترب من بطّة واضغط لوّن البطّة أو T')}
+      else notice('تم إيقاف تحدي الألوان')
+      updateOnlineDuckActions();return
+    }
+    if(!active)play(false,false)
+    pranks.game.equip(pranks.game.held==='blaster'?null:'blaster');notice(pranks.game.held?'مسدس ألوان للمقالب · الأهداف بطّات فقط':'تم إخفاء الألوان')
+  };
+  const markerWorld=()=>indoor()?inside.scene:scene;
+  const renderInspection=c=>{const world=markerWorld();if(!indoor())traffic.prepare(c);renderer.render(world,c)};
+  markerFlight=createInspectionFlight({root:$('droneFlight'),source:()=>camera,world:markerWorld,outdoors:()=>!indoor(),render:renderInspection,show:showPanel,back(){locationMarker.returnFlight();renderInspection(camera)},onShot(result){locationMarker.acceptFlight(result);renderInspection(camera)},
+   capture(c){const world=markerWorld();renderInspection(c);const pick=pickLocation(world,c);if(pick.hit?.distance>7)pick.hit=null;
+    const data=markerData({player,floor,area:locationLabel(),...pick}),d=pick.direction;data.yawRadians=Math.atan2(d.x,-d.z);data.pitchRadians=Math.asin(d.y);data.yawDegrees=Math.round(data.yawRadians*180/Math.PI*1000)/1000;data.pitchDegrees=Math.round(data.pitchRadians*180/Math.PI*1000)/1000;data.view={mode:'virtual-inspection',azimuth:data.yawDegrees,elevation:data.pitchDegrees};
+    const shot=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(game.width,game.height));shot.width=Math.max(1,Math.round(game.width*scale));shot.height=Math.max(1,Math.round(game.height*scale));shot.getContext('2d').drawImage(game,0,0,shot.width,shot.height);return {data,image:shot.toDataURL('image/jpeg',.90)}
+   }});
+  locationMarker=createLocationMarker({show:showPanel,close:closePanel,notice,fly:()=>markerFlight.open(),
+   capture(settings=null,anchor=null){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);
+    world.updateMatrixWorld(true);let preview=camera,orbit=null;
+    if(settings&&anchor?.target){const focus=new T.Vector3().copy(anchor.target.position);const base=Math.atan2(anchor.camera.x-focus.x,anchor.camera.z-focus.z);orbit=markerOrbitCamera(camera,world,focus,base,settings);preview=orbit.camera}
+    if(!indoor())traffic.prepare(preview);renderer.render(world,preview);
+    const pick=pickLocation(world,preview),data=markerData({player,floor,area:locationLabel(),...pick});
+    if(orbit){const d=pick.direction;data.yawRadians=Math.atan2(d.x,-d.z);data.pitchRadians=Math.asin(d.y);data.yawDegrees=Math.round(data.yawRadians*180/Math.PI*1000)/1000;data.pitchDegrees=Math.round(data.pitchRadians*180/Math.PI*1000)/1000;data.view=orbit.view;data.focus=orbit.focus;data.target={...anchor.target,distance:orbit.view.distance}}
+
+    const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(game.width,game.height));c.width=Math.max(1,Math.round(game.width*scale));c.height=Math.max(1,Math.round(game.height*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);
+    const image=c.toDataURL('image/jpeg',.90);if(orbit){if(!indoor())traffic.prepare(camera);renderer.render(world,camera)}
+    return {data,image}
+   }});
+  $('locationMarkerOpen').onclick=openLocationMarker;
+  loungeStream=createLoungeStream({send:payload=>multiplayer?.sendLounge(payload),self:()=>multiplayer?.selfId,peers:()=>multiplayer?.loungePeers||[],chair:()=>loungeSeatId,connected:()=>!!multiplayer?.connected,onStream:(stream,local)=>smartScreen?.setLectureStream(stream,local),notice})
+  smartScreen=createSmartScreen({send:payload=>multiplayer?.sendScreen(payload),self:()=>multiplayer?.selfId,connected:()=>!!multiplayer?.connected,current:currentSmartClass})
+  phone=createPhone({
+   clock:()=>campusTime().label,
+   onOpen(){showPanel('phone');renderOnce=true},
+   onClose(){if(dialog==='phone'){dialog=null;clearKeys();wakeAudio();renderOnce=true}},
+   onMap(){showPanel('mapScreen')},
+   look(dx,dy){look(dx,dy,true);eye(0,0)},
+   capture(){const world=indoor()?inside.scene:scene;if(camera.parent!==world)world.add(camera);if(!indoor())traffic.prepare(camera);renderer.render(world,camera);const c=document.createElement('canvas'),w=game.width,h=game.height;const scale=Math.min(1,1200/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(game,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.87)}
+  });
+  $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
+  football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId,playSound:(...args)=>sound.sportEffect(...args),audible:()=>active&&!dialog&&!indoor()&&!muted,footstepMotion:(...args)=>sound.footstepMotion(...args)})
+  multiplayer=createMultiplayer({
+    show:showPanel,close:closePanel,notice,onLounge:receiveLounge,onScreen:m=>smartScreen?.receive(m),onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
+    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
+    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
+  })
+  firstPersonGestures=createFirstPersonGestures(camera)
+  liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){
+    if(!multiplayer?.sendNote(note,on,velocity))return false
+    if(on){sound.resume();sound.mute(muted)}
+    club.hearNote(note,on,velocity);return true
+  }})
+  $('livePianoFinish').onclick=()=>{liveInstrument.releaseAll();multiplayer?.requestSeat(false)}
   inputs()
   club.update(0,0,false,muted)
   animateSite(0,0,player)
@@ -717,12 +1046,12 @@ async function init(){
   view=new T.MeshBasicMaterial({map:exterior.texture,color:0xfff7ed})
   objective()
   ready=true
-  if(startPoint)$('startText').textContent='ابدأ التجوّل'
+  if(startPoint)$('startText').textContent='ابدأ في الساحة العامة'
   window.addEventListener('hashchange',()=>{
     const entry=entryLinks.get(location.hash)
     if(entry===undefined||dialog||pranks.game.ending)return
     clearKeys();spawn(entry)
-    if(!active)$('startText').textContent='ابدأ التجوّل'
+    if(!active)$('startText').textContent='ابدأ في الساحة العامة'
   })
   const warmLobby=()=>{if(!active)setupInside()}
   if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2300})

@@ -653,7 +653,7 @@ function retail(scene, b, solid) {
 
 // Local space +Z faces the front bumper. Sections narrow over the wheel arches
 // and sweep toward the headlamps and rear quarters.
-function vehicleGeometry(paint, suv=false, taxi=false, distant=false) {
+export function vehicleGeometry(paint, suv=false, taxi=false, distant=false, drivable=false) {
   const b = new Batch()
   const wheels=[]
   const tin = 0xb5babd, black = 0x18191d, glass=0x2c424f
@@ -746,7 +746,7 @@ function vehicleGeometry(paint, suv=false, taxi=false, distant=false) {
     if(!distant)b.box(0xeae6d5,s*.431,belt-.264,-2.347,.08,.035,.016)
     b.face(black,[s*.41,.285,2.353],[s*.695,.284,2.273],[s*.695,.424,2.273],[s*.453,.447,2.353])
     b.face(0xd7d3cb,[s*.498,.337,2.344],[s*.637,.327,2.301],[s*.637,.36,2.301],[s*.498,.37,2.344])
-    for (const z of [-1.417,1.417]) {
+    if(!drivable) for (const z of [-1.417,1.417]) {
       const r=suv ? .367 : .328
       // Extruded tyre and machined alloy face.
       const point=(radius,t,offset=.034)=>[s*(wh+offset),r+Math.sin(t)*radius,z+Math.cos(t)*radius]

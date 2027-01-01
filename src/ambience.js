@@ -1,14 +1,20 @@
-import guitarFile from './assets/yousef.mp3?inline'
 import catFile from './assets/cat.mp3?inline'
+import {createPianoVoice} from './livePiano.js'
+import {createSportSoundPlayer} from './footballAudio.js'
+import {createFootstepCadence,createFootstepPlayer,DEFAULT_FOOTSTEP_VOLUME} from './footsteps.js'
 
-// Both original recordings live in the standalone build. Decode once using
+// Original procedural piano vignette and game cat effect. Decode once using
 // the same context as the campus soundscape, after the start gesture.
 export function createAmbience() {
   let ctx, master, noise, wind, road, tyres, water
-  let guitar,meow,track,volume,pan,cry
+  let sportAudio,footstepPlayer,piano,meow,track,volume,pan,cry,performanceRevision=0,trackOrigin=0,liveVoice
   async function decode(file){
     const data=await (await fetch(file)).arrayBuffer()
     return ctx.decodeAudioData(data)
+  }
+  async function setPerformance(source){
+    if(!ctx)resume();if(!ctx)return false;const rev=++performanceRevision;
+    try{const b=source instanceof Blob?await ctx.decodeAudioData(await source.arrayBuffer()):null;if(!b||rev!==performanceRevision)return false;silence();piano=b;return true}catch{return false}
   }
   function silence(){
     if(!track)return
@@ -16,18 +22,33 @@ export function createAmbience() {
     volume.gain.setTargetAtTime(0,ctx.currentTime,.022)
     old.stop(ctx.currentTime+.1);track=null
   }
-  function concert(offset,level,direction){
-    if(!active()||!guitar||offset==null||offset>=guitar.duration){silence();return}
+  function concert(offset,level,direction,sync=false){
+    if(!active()||!piano||offset==null||offset>=piano.duration){silence();return}
+    if(sync&&track&&Math.abs(ctx.currentTime-trackOrigin-offset)>.45)silence()
     if(!track){
-      track=ctx.createBufferSource();track.buffer=guitar
+      track=ctx.createBufferSource();track.buffer=piano
       pan=ctx.createStereoPanner();volume=ctx.createGain()
       volume.gain.value=0
       track.connect(volume).connect(pan).connect(master)
-      track.start(0,offset)
+      trackOrigin=ctx.currentTime-offset;track.start(0,offset)
     }
-    volume.gain.setTargetAtTime(level*1.95,ctx.currentTime,.068)
+    volume.gain.setTargetAtTime(level*.9,ctx.currentTime,.068)
     pan.pan.setTargetAtTime(direction,ctx.currentTime,.06)
   }
+  // Measure only overall energy/transients of the selected recording. No melody or notes are reconstructed.
+  function performanceMotion(offset){
+    if(!piano||!Number.isFinite(offset))return 0;
+    const data=piano.getChannelData(0),sr=piano.sampleRate,center=Math.floor(offset*sr),span=Math.floor(sr*.045),stride=Math.max(1,Math.floor(span/48));
+    function rms(start,end){let sum=0,n=0;for(let i=Math.max(0,start);i<Math.min(end,data.length);i+=stride){sum+=data[i]*data[i];n++}return n?Math.sqrt(sum/n):0}
+    const now=rms(center-span,center+span),prev=rms(center-span*3,center-span);return Math.min(1,Math.max(0,now*3.4+Math.max(0,now-prev)*6.5));
+  }
+  function livePianoNote(note,on,velocity,level=1,direction=0){
+    if(!on){liveVoice?.release(note);return}
+    if(!ctx||!active())return
+    if(!liveVoice)liveVoice=createPianoVoice(ctx,master)
+    liveVoice.play(note,velocity,level,direction)
+  }
+  function clearLivePiano(){liveVoice?.clear()}
   function purr(id){
     if(!active()||!meow)return
     if(cry&&ctx.currentTime-cry<.62)return
@@ -36,7 +57,8 @@ export function createAmbience() {
     source.buffer=meow;source.playbackRate.value=.86+(id*17%11)*.029
     source.connect(master);source.start()
   }
-  let muted = false, walked = .38, side = 1, bird = 5, refresh = 0
+  const cadence=createFootstepCadence()
+  let muted = false, bird = 5, refresh = 0
   const rand = Math.random
   const near = n => Math.max(0, Math.min(1, n))
   const active = () => !muted && ctx?.state === 'running'
@@ -63,7 +85,7 @@ export function createAmbience() {
     }
   }
   function mute(value) {
-    if(value)silence()
+    if(value){silence();cadence.reset()}
     muted = value
     if (master) master.gain.setTargetAtTime(value ? 0 : .8,ctx.currentTime,.024)
   }
@@ -76,7 +98,6 @@ export function createAmbience() {
         master = ctx.createGain()
         master.gain.value = 0
         master.connect(ctx.destination)
-        decode(guitarFile).then(b=>{guitar=b}).catch(()=>console.warn('Guitar unavailable'))
         decode(catFile).then(b=>{meow=b}).catch(()=>console.warn('Cat sound unavailable'))
         noise = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
         const samples = noise.getChannelData(0)
@@ -113,6 +134,10 @@ export function createAmbience() {
     source.start(t,rand()*2)
     source.stop(t+length)
   }
+  function clap(){
+    if(!active()||!noise)return
+    for(let i=0;i<5;i++){burst(2400,440,.21,.003,.095,i*.28);burst(5500,1200,.075,.002,.045,i*.28+.012)}
+  }
   function door() {
     if (!active()) return
     burst(380,150,.23,.008,.12)
@@ -132,20 +157,19 @@ export function createAmbience() {
       o.stop(t+.17)
     }
   }
+  function footstepMotion(dt,distance,surface){
+    if(!active()){cadence.reset();return}
+    const step=cadence.advance(dt,distance)
+    if(!step)return
+    if(!footstepPlayer)footstepPlayer=createFootstepPlayer(ctx,master)
+    footstepPlayer(surface,step,DEFAULT_FOOTSTEP_VOLUME)
+  }
   function update(dt,{x,z},cars=[],distance=0,indoors=false) {
     if (!active() || dt<=0) return
     const inside = indoors || Math.abs(x)<3 && z<3 && z> -8.32
     const grass = x>3 && x<20 && z>11 && z<25
     const carpet = !indoors && Math.abs(x)<1.2 && z>=3 && z<13
-    const speed = distance/dt
-    walked += distance
-    if (distance>0 && walked>=.65+near((speed-1.6)/4)*.66) {
-      walked = 0
-      side *= -1
-      const strength = (carpet ? .44 : grass ? .68 : 1) * (.9+.2*rand()+near(speed/6)*.4)
-      burst(275+60*rand(),85,.67*strength,.009,.21,0,side*.12)
-      burst(grass ? 3100 : carpet ? 790 : 1650,550,.125*strength,.024,.15,.041,side*.12)
-    }
+    footstepMotion(dt,distance,indoors?'tile':carpet?'carpet':grass?'grass':inside?'tile':'pavement')
     bird -= dt
     if (bird<0) {
       if (!inside && x<24) chirp()
@@ -196,9 +220,15 @@ export function createAmbience() {
     envelope(o,t,kind==='duck'?.021:.072,.004,.153,0)
     o.start(t);o.stop(t+.16)
   }
-  return {resume,mute,update,door,impact,effect,concert,purr,silence,
-    get duration(){return guitar?.duration??25.6},
+  function sportEffect(kind,level,pan,variation){
+    if(!active())return
+    if(!sportAudio)sportAudio=createSportSoundPlayer(ctx,master)
+    sportAudio(kind,level,pan,variation)
+  }
+  return {resume,mute,update,door,clap,impact,effect,sportEffect,footstepMotion,concert,purr,silence,setPerformance,performanceMotion,livePianoNote,clearLivePiano,
+    get duration(){return piano?.duration??0},
+    get hasPerformance(){return !!piano},
     get performing(){return !!track},
-    get ready(){return !!(guitar&&meow)}
+    get ready(){return !!(piano&&meow)}
   }
 }
