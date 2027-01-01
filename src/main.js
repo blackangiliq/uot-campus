@@ -1,4 +1,5 @@
 import './style.css'
+import {createSharedOnline} from './sharedOnline.js'
 import {createRegistration} from './registration.js'
 import {createInterior} from './interior.js'
 import {indoorMap} from './indoorMap.js'
@@ -623,6 +624,7 @@ function inputs(){
   $('run').onlostpointercapture=()=>key.delete('ShiftLeft')
   window.addEventListener('resize',resolution)
 }
+let sharedOnline=null
 let previous=0
 function tick(now){
   const dt=clamp((now-previous)/1000,.001,.085);previous=now
@@ -650,6 +652,7 @@ function tick(now){
   }
   const world=indoor()?inside.scene:scene
   if(camera.parent!==world)world.add(camera)
+  sharedOnline?.frame(dt,world,floor??-1)
   if(!dialog)pranks.game.update(dt,elapsed,world)
   renderer.render(world,camera)
   renderOnce=false
@@ -692,6 +695,7 @@ async function init(){
     obstacles:()=>indoor()?inside.floor(floor).obstacles:[...blocks,...movingDoor,...traffic.cars],
     show:showPanel,close:closePanel,onOut:roadAccident
   })
+  sharedOnline=createSharedOnline({getState:()=>ready&&active?{x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:floor??-1}:null,onOpen:showPanel,onClose:()=>closePanel(),canOpen:()=>ready&&active&&!dialog})
   inputs()
   club.update(0,0,false,muted)
   animateSite(0,0,player)

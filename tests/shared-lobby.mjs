@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createLobbyTransport,lobbyPosition} from '../src/sharedLobbyTransport.js';
+let socket,chat=[],status=[];
+const client=createLobbyTransport({socketFactory(url){assert.equal(url,'wss://example.test/room/public');return socket={readyState:1,sent:[],send(v){this.sent.push(JSON.parse(v))},close(){this.readyState=3;this.onclose?.()},receive(m){this.onmessage({data:JSON.stringify(m)})}}},onChat:m=>chat.push(m),onStatus:s=>status.push(s)});
+client.connect('wss://example.test','Rody');
+socket.receive({type:'hello'});assert.deepEqual(socket.sent[0],{type:'join',name:'Rody',avatar:'male'});
+const pos={x:1,y:0,z:1,yaw:0,zone:-1};
+socket.receive({type:'welcome',id:'a',peers:[{id:'b',name:'B',pos}]});assert.equal(client.connected,true);assert.equal(client.peers.size,1);
+assert.equal(client.move(pos),true);client.move(pos);assert.equal(socket.sent.filter(m=>m.type==='move').length,1);
+socket.receive({type:'move',id:'b',pos:{...pos,x:2}});assert.equal(client.peers.get('b').pos.x,2);
+assert.equal(lobbyPosition({...pos,x:Infinity}),null);
+client.chat('hello');socket.receive({type:'chat',name:'B',text:'hi'});assert.equal(chat.length,1);
+socket.receive({type:'leave',id:'b'});assert.equal(client.peers.size,0);
+client.disconnect();assert.equal(client.connected,false);
+console.log('Shared lobby protocol tests passed');
