@@ -1,0 +1,161 @@
+#onlineOpen{position:absolute;top:calc(var(--pad) + 53px);right:calc(var(--pad) + 225px);min-height:38px;padding:6px 13px;font-size:13px;background:#173d44ee;border:1px solid #65d2c2;border-radius:11px;color:#e7fff9;white-space:nowrap}
+#onlineOpen.online-active{background:#215747;color:#a7ffcc}
+#onlineChatBadge{position:absolute;top:calc(var(--pad) + 45px);right:calc(var(--pad) + 213px);background:#ffcf67;color:#201c15;border-radius:9px;font-size:11px;padding:1px 5px;pointer-events:none}
+#onlineVoiceHud{position:absolute;top:calc(var(--pad) + 100px);right:var(--pad);padding:6px 12px;border-radius:9px;background:#182d3ced;border:1px solid #bceee9;color:#e8fffd;font-size:12px}
+#onlineVoiceHud.live{background:#853831;color:#fff}
+#onlineLaunch{padding:8px 16px;background:#1e484b;border:1px solid #75e0d5}
+#onlinePanel section{width:min(560px,94vw);max-height:92dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;display:block;padding:20px;border:1px solid #78c9c180;border-radius:17px;background:#18242cf5}
+#onlinePanel h1{font-size:23px;color:#b9fcf2}
+#onlinePanel p{font-size:13px;color:#c7d9dc;line-height:1.65}
+#onlinePanel label{display:grid;gap:6px;margin:12px 0;font-size:14px;color:#e8fcfb}
+#onlinePanel input{width:100%;min-height:43px;border-radius:8px;padding:8px 10px;background:#0f1b21;border:1px solid #698e93;color:white;user-select:text;touch-action:manipulation}
+#onlinePanel button{padding:8px 12px;min-height:42px;border-radius:8px;background:#29434a;color:#e9fffb;border:1px solid #668b8e}
+#onlinePanel button.primary{background:#76edda;color:#143632;border:none}
+#onlinePanel button:disabled{opacity:.5}
+#onlinePanel header{display:flex;align-items:center;justify-content:space-between}
+#onlinePanel header button{min-width:44px}
+#onlinePanel .online-row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+#onlinePanel .online-row>*{flex:1}
+#onlineMembers{padding:0;margin:5px 0;max-height:108px;overflow-y:auto;touch-action:pan-y;list-style:none}
+#onlineMembers li{display:flex;align-items:center;justify-content:space-between;padding:3px 5px;border-bottom:1px solid #40565c;font-size:13px}
+#onlineMembers button{min-height:29px;padding:3px 7px;font-size:11px}
+#onlineMessages{height:19dvh;min-height:88px;background:#112127;border:1px solid #446469;border-radius:9px;overflow-y:auto;touch-action:pan-y;padding:8px;user-select:text}
+#onlineMessages div{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;padding:3px 0}
+#onlineMessages b{color:#8ceadd}
+#onlineChatForm{display:flex;gap:6px;margin:7px 0}
+#onlineChatForm input{flex:1;min-width:0}
+#onlinePanel small{font-size:11px;color:#c3d9da}
+#onlineStatus{min-height:22px;color:#ffdc8e!important;margin:8px 0}
+@media(max-width:470px){#onlineOpen{right:calc(var(--pad) + 174px);top:calc(var(--pad) + 44px);min-height:32px;padding:5px 8px;font-size:11px}#onlineChatBadge{right:calc(var(--pad) + 166px);top:calc(var(--pad) + 38px)}#onlineVoiceHud{top:calc(var(--pad) + 81px)}#onlinePanel section{padding:13px;max-height:96dvh}}
+body.arcade-active #onlineOpen,body.arcade-active #onlineVoiceHud{display:none!important}
+
+#onlinePanel button[aria-pressed="true"]{border-color:#76edda;background:#2a5452;color:#c8fff0}
+#onlineRooms{display:grid;gap:6px;max-height:155px;overflow-y:auto;font-size:13px;padding:5px 0;touch-action:pan-y}
+#onlineRooms button{text-align:right;overflow-wrap:anywhere}
+#onlinePanel [hidden]{display:none!important}
+
+.online-launch-note{display:block;font-size:11px;max-width:300px;line-height:1.5;color:#d9f4ed;text-align:center;margin:8px auto}
+#onlineEnterPublic{width:100%}
+
+.launch-avatar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px;color:#f2fff9;font-size:13px;font-weight:700}
+.launch-avatar select,#onlineAvatar{border:1px solid #78c9c1;border-radius:9px;padding:9px 13px;min-height:39px;color:#e7fff9;background:#163b40;font:inherit;cursor:pointer;touch-action:manipulation}
+#onlineAvatar{width:100%}
+/* Keep the social form independent from the game's fixed-height settings labels. */
+#onlinePanel{padding:10px;touch-action:pan-y}
+#onlinePanel section{box-sizing:border-box;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:18px;overflow-y:auto;overflow-x:hidden}
+#onlinePanel header{gap:12px;margin-bottom:8px}
+#onlinePanel h1{margin:0;font-size:clamp(18px,5.5vw,23px);line-height:1.35}
+#onlinePanel p{margin:8px 0 12px;line-height:1.55}
+#onlineJoin,#onlinePrivateFields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0}
+#onlinePanel label{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;justify-content:stretch;gap:6px;height:auto;min-height:0;margin:0;width:100%;line-height:1.4}
+#onlinePanel label input,#onlinePanel label select{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px;line-height:1.35;margin:0}
+#onlinePanel .online-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:8px;margin:0}
+#onlinePanel .online-row>*{min-width:0;overflow-wrap:anywhere}
+#onlinePanel button{font-size:14px;min-height:44px;line-height:1.35;white-space:normal}
+#onlinePanel small{display:block;line-height:1.55}
+#onlineRoomView{display:grid;gap:9px}
+#onlineRoomView h3{font-size:15px;margin:2px 0}
+#onlinePanel #onlineStatus{margin:10px 0;min-height:1.5em}
+#onlinePanel #onlineChatForm{margin:0}
+#onlinePanel #onlineChatForm input{width:auto}
+@media(max-width:470px){
+ #onlinePanel section{padding:14px;border-radius:14px}
+ #onlinePanel p{font-size:12px}
+ #onlinePanel label{font-size:13px}
+ #onlinePanel button{padding:9px 8px}
+ #onlinePanel header button{min-width:44px;width:44px}
+ #onlinePanel #onlineMembers{max-height:105px}
+ #onlinePanel .online-row{grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
+}
+#onlinePanel [hidden]{display:none!important}
+
+#pianoSeat{display:block;width:100%;margin:8px 0;padding:11px 13px;background:#24544e;border:1px solid #82e7cc;color:#e5fff9;border-radius:10px;font-weight:700}
+#pianoSeat:disabled{opacity:.6}
+#pianoStand{position:absolute;bottom:calc(var(--pad) + 135px);left:50%;transform:translateX(-50%);z-index:2;min-height:44px;border:1px solid #83e9d1;background:#173c43ef;border-radius:11px;padding:10px 16px;font-weight:700;color:#effff9;white-space:nowrap}
+#pianoSeat[hidden],#pianoStand[hidden]{display:none!important}
+
+/* HUD normally passes events through to the game canvas; the avatar selector must not. */
+#hud .launch-avatar,#hud #launchAvatar{pointer-events:auto;touch-action:manipulation;height:auto}
+#hud #launchAvatar{display:block}
+
+#pianoLiveOpen[hidden]{display:none!important}
+#pianoLiveOpen{width:100%;margin:8px 0;padding:11px;background:#25554e;border:1px solid #80dec7;border-radius:10px;color:#fff}
+.live-piano-panel{width:min(660px,calc(100vw - 18px));padding:16px;background:linear-gradient(150deg,#243b42,#142128);border:1px solid #75b8a8;touch-action:pan-y}
+.live-piano-panel header h1{font-size:21px}
+.live-piano-panel p{font-size:13px;color:#c7d9da;line-height:1.5}
+.live-piano-octave{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+.live-piano-octave button,#livePianoFinish{min-height:42px;padding:8px 12px;border:1px solid #619b90;background:#29474b;color:#eefff7;border-radius:9px}
+#livePianoKeys{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;height:clamp(200px,37vh,310px);touch-action:none;user-select:none;isolation:isolate}
+#livePianoKeys button{touch-action:none;transform:none!important;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 12px;gap:3px;overflow:hidden;min-width:0}
+#livePianoKeys .piano-white{background:linear-gradient(#fff,#d9e7e6);color:#153136;border:1px solid #9eb8b9;border-radius:0 0 8px 8px;box-shadow:inset 0 -6px 0 #ffffff71}
+#livePianoKeys .piano-black{position:absolute;top:0;transform:translateX(-50%)!important;width:8%;height:62%;background:linear-gradient(#303940,#0a1115);color:#fff;border:1px solid #071417;border-radius:0 0 5px 5px;box-shadow:0 4px 7px #0008;z-index:2}
+#livePianoKeys .down{background:#72e0ce!important;color:#173336}
+#livePianoKeys span{font-size:13px;font-weight:700}
+#livePianoKeys small{font-size:10px}
+#livePianoKeys kbd{font:10px system-ui;opacity:.62;color:inherit}
+#livePianoPanel small{color:#c9e0dc}
+#livePianoFinish{margin-top:12px;width:100%}
+@media(max-width:470px){.live-piano-panel{padding:11px}#livePianoKeys{gap:1px}#livePianoKeys .piano-black{width:9%}#livePianoKeys kbd{display:none}}
+
+/* Visual hints survive dynamic button text updates. Desktop keyboard only. */
+@media (hover:hover) and (pointer:fine){
+ #hud [data-shortcut]::after{content:attr(data-shortcut);position:absolute;bottom:-5px;right:-3px;min-width:15px;min-height:13px;padding:1px 3px;border-radius:4px;background:#101d26e8;border:1px solid #92d4ce;color:#e1fff9;font:700 9px/1.1 system-ui,sans-serif;direction:ltr;text-align:center;z-index:2;pointer-events:none}
+ #hud .toolbar [data-shortcut],#hud #launch [data-shortcut]{position:relative}
+ #hud #pianoStand[data-shortcut]::after{right:4px}
+ .overlay [data-shortcut]::after,#phone [data-shortcut]::after{content:attr(data-shortcut);display:inline-flex;align-items:center;justify-content:center;margin-inline-start:7px;min-width:16px;padding:2px 4px;border:1px solid #91b4ae;border-radius:4px;background:#16282e;color:#d5fff5;font:700 10px/1.2 system-ui;direction:ltr;pointer-events:none}
+ .overlay header [data-shortcut]::after{margin-inline-start:1px}
+ .piano-track[data-shortcut]::after{margin-inline-start:0}
+}
+
+/* Piano size is independent of world camera zoom. Keep all eight white keys in view. */
+#livePianoPanel{padding:8px;touch-action:pan-y}
+#livePianoPanel .live-piano-panel{width:min(var(--live-piano-width,660px),calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden}
+#livePianoKeys{height:var(--live-piano-height,clamp(200px,37vh,310px))}
+.live-piano-zoom{display:grid;grid-template-columns:40px minmax(0,1fr) 40px 36px;gap:6px;align-items:center;margin:8px 0 12px;padding:7px;background:#102b31;border:1px solid #426f68;border-radius:10px}
+.live-piano-zoom button{min-height:40px;min-width:0;background:#295249;border:1px solid #6aab99;color:#e5fff7;font-size:20px;border-radius:8px;touch-action:manipulation}
+.live-piano-zoom button:disabled{opacity:.45}
+.live-piano-zoom>div{min-width:0}
+.live-piano-zoom label{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:11px;height:auto;min-height:16px;line-height:1.3;white-space:nowrap}
+.live-piano-zoom input{display:block;width:100%;min-width:0;height:22px;accent-color:#7fe9cf;touch-action:pan-x}
+@media(max-width:470px){.live-piano-zoom{grid-template-columns:34px minmax(0,1fr) 34px 30px;gap:4px;padding:5px}.live-piano-zoom button{min-height:36px;font-size:18px}.live-piano-panel header h1{font-size:17px}.live-piano-panel p{font-size:12px}.live-piano-octave button{padding:6px;font-size:12px}}
+
+#socialActions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;max-width:100%;pointer-events:none;direction:rtl}
+#socialActions button{position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;padding:8px 12px;background:#183b42ed;color:#effff9;border:1px solid #95d5ca;border-radius:10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px #07191c75}
+#socialActions[hidden],#socialActions button[hidden]{display:none!important}
+@media(max-width:470px){#socialActions button{font-size:12px;padding:7px 9px}}
+
+#onlineDuckPaint{position:relative;pointer-events:auto;touch-action:manipulation;min-height:44px;max-width:100%;padding:9px 14px;background:#164d51ef;border:1px solid #95d5ca;border-radius:10px;color:#effff9;font-weight:700;text-align:center}
+
+#onlineVoiceControls{position:absolute;top:calc(var(--pad) + 100px);right:var(--pad);display:flex;gap:5px;pointer-events:auto;direction:ltr}
+#onlineVoiceControls button{position:relative;top:auto;right:auto;width:38px;height:46px;min-height:0;padding:3px 4px;display:grid;grid-template-rows:22px 15px;gap:1px;place-items:center;border-radius:9px;background:#182d3ced;color:#9fb4b8;border:1px solid #7a9296;touch-action:manipulation}
+#onlineVoiceControls button svg{width:20px;height:20px}
+#onlineVoiceControls .voiceMuteSlash{display:none;stroke:#f0a7a4;stroke-width:2.3;stroke-linecap:round}
+#onlineVoiceControls button[aria-pressed=false] .voiceMuteSlash{display:block}
+#hud #onlineVoiceControls button[data-shortcut]::after{content:none!important;display:none!important}
+#onlineVoiceControls button.live{background:#1c584c;color:#d6ffec;border-color:#8aebcf}
+#onlineVoiceControls button kbd{position:static;display:grid;place-items:center;min-width:18px;height:15px;font:800 11px/1 system-ui,sans-serif;border:1px solid #8cc8c2;border-radius:4px;padding:0 3px;background:#10222b;color:#fff;direction:ltr}
+@media(max-width:470px){#onlineVoiceControls{top:calc(var(--pad) + 81px)}#onlineVoiceControls button{width:34px;height:44px;padding:2px 3px}}
+body.arcade-active #onlineVoiceControls{display:none!important}
+
+/* Keep the mission in a reserved row below navigation and voice on touch
+   displays, regardless of the old portrait/landscape objective offsets. */
+@media (pointer:coarse), (max-width:950px){
+ body.playing #hud .objective{top:calc(var(--pad) + 158px);bottom:auto;right:var(--pad);max-width:min(43vw,280px);padding:7px 12px;border-radius:8px 0 0 8px;pointer-events:none}
+ body.playing #hud:not(:has(#onlineVoiceControls:not([hidden]))) .objective{top:calc(var(--pad) + 102px)}
+ body.playing #hud .objective .mission{font-size:12px;gap:12px}
+ body.playing #hud #goal{font-size:clamp(12px,2.5vw,15px);line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:470px){
+ body.playing #hud .objective{top:calc(var(--pad) + 136px);max-width:47vw;padding:5px 9px}
+ body.playing #hud:not(:has(#onlineVoiceControls:not([hidden]))) .objective{top:calc(var(--pad) + 84px)}
+}
+@media (max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ body.playing #hud .objective{max-width:27vw;padding:5px 8px}
+ body.playing #hud #goal{font-size:12px}
+}
+
+/* The local microphone lights up only when audible activity is detected. */
+#onlineVoiceControls #onlineVoiceHud.live.speaking{border-color:#b1ffda;box-shadow:0 0 var(--mic-glow,6px) #71f4a5b5;transition:box-shadow .10s,border-color .10s}
+#onlineVoiceControls #onlineVoiceHud.live.speaking svg{color:#d3ffe3;transform:scale(calc(1 + var(--mic-level,0) * .12));transition:transform .09s}
+#onlineVoiceControls #onlineVoiceHud.live.speaking::before{content:'';position:absolute;top:1px;left:50%;width:27px;height:24px;border:1px solid #a2ffc8aa;border-radius:8px;pointer-events:none;transform:translateX(-50%) scale(calc(1 + var(--mic-level,0) * .09));transition:transform .09s}
+@media(prefers-reduced-motion:reduce){#onlineVoiceControls #onlineVoiceHud.live.speaking svg{transform:none}#onlineVoiceControls #onlineVoiceHud.live.speaking::before{transform:translateX(-50%)}}
