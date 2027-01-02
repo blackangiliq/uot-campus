@@ -25,10 +25,16 @@ const clothes = [
   [0x202e49, 0x98b8d8, 0xe4a383, 0xb3b0bd, 0xeae5dc, .954],
   [0xdc3336, 0x233248, 0xbc835c, 0x37251e, 0xeae5dc, .984],
   [0x202e49, 0x91aece, 0x97553a, 0x24191a, 0xeae5dc, 1.018],
-  [0x141518, 0x202124, 0xd39a79, 0x211a18, 0x17181b, .965] // Rody: black suit, wavy dark hair, full beard
+  [0x141518, 0x202124, 0xd39a79, 0x211a18, 0x17181b, .965], // Rody: black suit, wavy dark hair, full beard
+  // Jaafar: fair skin, black high-neck top, black trousers and shoes.
+  [0x141416, 0x101012, 0xeebd9c, 0x1c1614, 0x0c0c0d, 1.012],
+  // Ali: brown leather jacket, light jeans, black shoes.
+  [0x43341f, 0x9db6c9, 0xc2875f, 0x17110f, 0x101011, 1.0],
+  // Zain: olive sweater, full black fringe, no beard.
+  [0x55573a, 0x18181b, 0xb98060, 0x171211, 0x1b1a1b, 1.035]
 ]
-const karrar=15, taiba=16, hoodie=17, ahmed=18, rody=19
-export const studentLooks = Object.freeze({karrar,taiba,hoodie,ahmed,rody})
+const karrar=15, taiba=16, hoodie=17, ahmed=18, rody=19, jaafar=20, ali=21, zain=22
+export const studentLooks = Object.freeze({karrar,taiba,hoodie,ahmed,rody,jaafar,ali,zain})
 const veiled = [3,4,9,13,taiba]
 const feminine = style => veiled.includes(style) || style===10
 const geometries = new Map()
@@ -77,8 +83,8 @@ function characterMaterial(){
     g.translate((style%4)*256+128,Math.floor(style/4)*256+128)
     g.fillStyle='#'+skin.toString(16);g.fillRect(-128,-128,256,256)
     const warm=feminine(style), elder=style>=6&&style<=8
-    const beard=[1,5,11,14,karrar,ahmed,rody].includes(style)
-    const brown=style===rody?'#261c1b':style===karrar?'#2c1e1c':warm?'#432721':'#392820'
+    const beard=[1,5,11,14,karrar,ahmed,rody,jaafar,ali].includes(style)
+    const brown=style===jaafar||style===ali?'#17100e':style===rody?'#261c1b':style===karrar?'#2c1e1c':warm?'#432721':'#392820'
     function glow(x,y,w,h,color){
       g.save();g.translate(x,y);g.scale(w,h)
       const grad=g.createRadialGradient(0,0,0,0,0,1)
@@ -127,7 +133,7 @@ function characterMaterial(){
       if(elder) arc(17,33,26,42,29,63,'#6f362855',1.7)
       if(beard){
         const shadow=g.createLinearGradient(0,28,0,96)
-        shadow.addColorStop(0,'#271a1500');shadow.addColorStop(1,style===ahmed?'#261517ac':'#231a17ed')
+        shadow.addColorStop(0,'#271a1500');if(style===jaafar)shadow.addColorStop(.45,'#1a100c22');shadow.addColorStop(1,style===ahmed?'#261517ac':style===jaafar?'#140d0b66':'#231a17ed')
         g.fillStyle=shadow;g.beginPath();g.moveTo(80,-14)
         g.quadraticCurveTo(58,40,34,46);g.quadraticCurveTo(29,72,-1,71)
         g.lineTo(-1,104);g.lineTo(100,105);g.fill()
@@ -153,7 +159,7 @@ function characterMaterial(){
       arc(-21,60-smile,0,68,21,60-smile,warm?'#a94245':'#985442',warm?6:4)
       arc(-21,60-smile,0,62,21,60-smile,'#68362d',2.3)
     }
-    if(beard||style===7||style===12){
+    if((beard&&style!==jaafar)||style===7||style===12){
       for(const s of [-1,1]){
         arc(2*s,51,15*s,50,24*s,56,style===7?'#553e34':brown,5)
         arc(4*s,48,20*s,47,25*s,60,'#41272185',2)
@@ -175,8 +181,8 @@ function buildStudent(style, material) {
   const suit = (style>=6 && style<=10)||style===rody
   const cs = style===karrar || style===taiba || style===ahmed
   const jacket = style===karrar || style===hoodie || style===ahmed
-  const tee = style===11 || style===14 || jacket
-  const long = scarf || style === 5 || suit || jacket
+  const tee = style===11 || style===14 || style===jaafar || style===ali || style===zain || jacket
+  const long = scarf || style === 5 || suit || jacket || style===jaafar || style===ali || style===zain
   const bag = style === 1 || style === 5
   const positions = [], colours = [], weights = [], joints = [], faces = [], uvs = []
   const bones = []
@@ -369,6 +375,7 @@ function buildStudent(style, material) {
     [1.449,.202,.099],[1.488,.089,.08,.004]
   ],cs?24:16,undefined,false,cs)
   form(neck, skin, [[1.435,.068,.069],[1.529,.058,.061,0,0,.63],[1.596,.066,.069]])
+  if(style===jaafar) form(neck, shirt, [[1.43,.076,.077],[1.555,.065,.068]])
   const inset = style===rody?0x101112:style===8 ? 0x23242e : style===7 ? 0xf0dbbe : 0xf5f3ed
   if(!scarf&&!cs)form(chest, suit?inset:shirt, [[1.456,.084,.091],[tee?1.476:1.51,.079,.081]],16)
   if (suit) {
@@ -596,7 +603,7 @@ function buildStudent(style, material) {
   } else {
     const fade=style===11 || style===14 || style===karrar
     const comb=style===6||style===8
-    const curls=style===1||style===12||style===karrar||style===rody
+    const curls=style===1||style===12||style===karrar||style===rody||style===jaafar
     form(head,hair, [
       [fade?1.595:1.565,.065,.081,-.007,0,fade?2.8:.72],[1.623,.086,.107,-.004,0,fade?2:1],
       [1.67,.09,.112,-.003],[1.725,.082,.101],
@@ -634,7 +641,7 @@ function buildStudent(style, material) {
       // Short, swept strands break the hairline and the silhouette at the temples.
       for(let i=-4;i<=4;i++){
         const x=i*.017, lift=1-(i/5)**2
-        const h=comb?-.012:curls?.013+.006*sin(i*4):0
+        const h=comb?-.012:style===jaafar?-.004:style===zain?.012+.006*sin(i*4):curls?.013+.006*sin(i*4):0
         const tint = new THREE.Color(hair).multiplyScalar(.85+.087*((i+style+5)%4)).getHex()
         form(head,tint,[
           [1.686+.007*sin(i+style),.006,.012,.098*lift,x,.78],
@@ -652,11 +659,46 @@ function buildStudent(style, material) {
     if(style===rody){
       for(let i=0;i<13;i++){const t=TAU*i/13;oval(head,i%3===0?0x292120:hair,.070*sin(t),1.751+.014*cos(3*t),.061*cos(t),.041,.034,.045,10)}
     }
-    if(style===1 || style===5 || style===11 || style===14 || style===karrar || style===rody) {
+    if(style===jaafar){
+      // Soft side-swept waves: wide overlapping locks that curl down at the tip.
+      for(let i=0;i<3;i++){
+        const y=1.762-.004*i, z=.078-.034*i, dip=i<1?.018:.006
+        form(head,i%2?0x261b17:hair,[[y-.012,.012,.012,z-.01,-.088],
+          [y+.008,.022,.022,z+.012,-.05],[y+.016,.024,.024,z+.016,-.005],
+          [y+.006,.022,.022,z+.018,.042],[y-dip,.009,.01,z+.012,.082]],10)
+      }
+    }
+    if(style===zain){
+      // Fluffy locks falling over the forehead.
+      for(let i=0;i<5;i++){
+        const y=1.775-.004*i, z=.084-.028*i, dip=i<2?.048:.012
+        form(head,i%2?0x261b17:hair,[[y-dip*.6,.01,.012,z+.01,-.09],
+          [y+.008,.024,.024,z+.016,-.048],[y+.016,.025,.025,z+.018,0],
+          [y+.006,.023,.023,z+.02,.046],[y-dip,.009,.01,z+.016,.084]],10)
+      }
+    }
+    if(style===1 || style===5 || style===11 || style===14 || style===karrar || style===rody || style===ali) {
       form(head,hair,[[1.509,.039,.04,.062],[1.525,.056,.066,.043],
         [1.55,.069,.081,.029],[1.593,.079,.077,.01]],18,(p,t,i) => {
         if(i===3) p[1]-=.05*Math.max(0,cos(t))
       })
+    }
+  }
+  if(style===ali){
+    // Black top under the open jacket, plaid scarf, clear-framed tinted glasses.
+    form(chest,0x121214,[[1.07,.046,.008,.117],[1.25,.056,.008,.133],[1.41,.04,.008,.12]],10)
+    form(neck,0x35262a,[[1.405,.1,.103,.008],[1.455,.092,.096,.006],[1.505,.066,.072,.002]],18)
+    for(const [x,low] of [[.062,1.0],[.036,1.22]]){
+      form(chest,0x35262a,[[low,.027,.008,.148,x+.012],[1.25,.028,.009,.153,x],[1.44,.03,.012,.125,x-.01]],8)
+      for(let y=low+.04;y<1.4;y+=.07)
+        form(chest,0x8a7468,[[y,.028,.009,.152,x+.006],[y+.012,.028,.009,.152,x+.006]],8)
+    }
+    piping(head,0xd9d4d0,[[-.012,1.632,.126],[0,1.638,.128],[.012,1.632,.126]],.0022)
+    for(const s of [-1,1]){
+      form(head,0x4a2f48,[[1.608,.022,.004,.117,.04*s],[1.626,.028,.004,.118,.04*s],[1.642,.025,.004,.117,.04*s]],12)
+      const rim=[[.012,1.644,.122],[.066,1.645,.11],[.067,1.61,.11],[.052,1.603,.116],[.016,1.606,.123],[.012,1.644,.122]]
+      piping(head,0xd9d4d0,rim.map(([x,y,z])=>[x*s,y,z]),.0026)
+      piping(head,0xd9d4d0,[[.066*s,1.637,.11],[.083*s,1.633,.07],[.09*s,1.62,.004]],.0024)
     }
   }
   const geo = new THREE.BufferGeometry()
@@ -907,6 +949,11 @@ function pose(person,time) {
       arm.rotation.set(-.55-.112*s,-.05*s,-.89*s)
     }
   }
+  if(person.swing!==undefined){
+    const {upper, arm} = limbs[0], k = ease(person.swing)
+    upper.rotation.set(-.55-1.9*k, 0, -.25)
+    arm.rotation.set(-1.1+.9*k, 0, 0)
+  }
 }
 
 export function createPeople(scene) {
@@ -930,6 +977,10 @@ export function createPeople(scene) {
       return add(0,0,0,style,route,speed,offset)
     },
     stand(x,z,yaw,style) { return add(x,z,yaw,style) },
+    player(x,z,yaw,style) {
+      add(x,z,yaw,style)
+      return people[people.length-1]
+    },
     guided(x,z,yaw,style,place) {
       return add(x,z,yaw,style,{length:0,place},1.03)
     },

@@ -12,6 +12,8 @@ import {createVisitors,styles} from './visitors.js'
 import {approachRoad} from './approachRoad.js'
 import {fountain} from './fountain.js'
 import {applyPassageTints} from './passageAppearance.js'
+import {createBadminton} from './badminton.js'
+import {studentLooks} from './people.js'
 
 export function site(scene,solid,m){
   const b=kit(scene,m), {box,face,flat,beam,cyl,shadow}=b
@@ -172,7 +174,7 @@ export function site(scene,solid,m){
   for(const z of [49.1,54.6,61.5,65.8,70.2]){
     tree(-15.8,z,9.18,3.84)
   }
-  for(const x of [4,8.5,15,19,22])tree(x,85.8,10.96,3.42)
+  for(const x of [4,8.5,15,19,22])tree(x,104,10.96,3.42)
   hedge(-14.57,57.42,.69,20.66,1.36)
   for(const [x,z,h,r] of [[-9.64,49.16,11.2,4.67],[-4.65,47.65,8.78,3.83],[12.96,49.53,9.3,3.68],[4.85,50.21,8.3,3.42],[18.6,65.55,9,3.84],[-8.15,62.5,10,4.01]])tree(x,z,h,r)
   // Bin and seats alongside the garden.
@@ -191,7 +193,7 @@ export function site(scene,solid,m){
     shadow(x,z,3.46,1.52);solid(x,z,1.91,.49)
   }
   // Neighbouring blocks provide a skyline beyond the playable perimeter.
-  for(let [x,z,w,d] of [[-29,14,9,71],[-31,61,13,43],[0,-34,36,19],[3,94,40,16],[6,-69,29,28]]){
+  for(let [x,z,w,d] of [[-29,14,9,71],[-31,61,13,43],[0,-34,36,19],[3,114,40,16],[6,-69,29,28]]){
     let h=10+r()*10
     box(x,h/2,z,w,h,d,0xd1b294,m.cream);solid(x,z,w,d)
     for(let i=0;i<h/3-1;i++)for(let j=0;j<w-1;j+=3){
@@ -224,6 +226,7 @@ export function site(scene,solid,m){
   people.walk([[25.54,36.4],[25.54,-11.13]],1.265,5,.2)
   people.walk([[26.35,3.65],[26.35,42.6]],1.42,0,.15)
   people.walk([[53,45.8],[53,-18.8]],1.26,1,.37)
+  const badminton=createBadminton(scene,people,solid,studentLooks.jaafar)
   const visitors=createVisitors(scene,[
     {x:-2.72,z:12.83,yaw:1.23,style:styles.navySuit},
     {x:-1.88,z:13.31,yaw:-1.89,style:styles.charcoalSuit},
@@ -250,6 +253,7 @@ export function site(scene,solid,m){
     if(tech.model.visible)tech.update(t)
     students(t);visitors(t)
     animateWater(t,dt)
+    badminton(t)
     people.update(t,dt)
     for(const {person,shade} of feet){
       const {x,z}=person.position
