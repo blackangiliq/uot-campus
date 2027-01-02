@@ -173,3 +173,8 @@ body.playing.touch-walking #touch{display:block!important}body.touch-walking #ga
 #loading.graphics-recovery #graphicsCode{font:13px monospace;color:#9bc6cd;user-select:text}
 #loading.graphics-recovery button{min-height:44px;white-space:normal;padding:10px}
 #loading.graphics-recovery a{color:#97dfdc;font-size:15px;padding:8px}
+
+#bikeControls{position:absolute;bottom:calc(var(--pad) + 72px);right:var(--pad);display:flex;align-items:center;gap:6px;pointer-events:auto;z-index:9;color:#fff;font-size:12px}
+#bikeControls[hidden]{display:none}#bikeControls button{background:#13252de8;color:#fff;border:1px solid #8bd1d2;border-radius:12px;padding:10px 9px;touch-action:none;user-select:none}
+#bikeControls button:active{background:#c77e1c}#bikeControls span{background:#13252dcc;border-radius:8px;padding:6px}
+@media (pointer:coarse),(max-width:660px){#bikeControls span,#bikeControls kbd{display:none}}

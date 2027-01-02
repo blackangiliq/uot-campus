@@ -68,7 +68,7 @@ export function createExpansionLayout(data){
  const registerCircle=(x,z,r)=>register({a:[x,z],b:[x,z],r})
  const registerSegment=(a,b,r)=>register({a,b,r})
  const stadium=createCampusStadium(greens.find(g=>g.id===STADIUM_FIELD))
- if(stadium){for(const f of stadium.fence)registerSegment(f.a,f.b,.085);for(const stand of stadium.stands)for(const row of stand.rows)registerSegment(row.a,row.b,.29);for(const g of stadium.goals){for(const x of [g.x-2.05,g.x+2.05]){registerCircle(x,g.z,.075);registerSegment([x,g.z],[x,g.z+1.45*g.back],.04)}registerSegment([g.x-2.05,g.z+1.45*g.back],[g.x+2.05,g.z+1.45*g.back],.04)}}
+ if(stadium){moving.push(...stadium.gateSegments());for(const f of stadium.fence)registerSegment(f.a,f.b,.085);for(const stand of stadium.stands)for(const row of stand.rows)registerSegment(row.a,row.b,.29);for(const g of stadium.goals){for(const x of [g.x-2.05,g.x+2.05]){registerCircle(x,g.z,.075);registerSegment([x,g.z],[x,g.z+1.45*g.back],.04)}registerSegment([g.x-2.05,g.z+1.45*g.back],[g.x+2.05,g.z+1.45*g.back],.04)}}
  function blocked(x,z,r=.33){const wallRadius=r+.20
  if((r<=3?bins.get(Math.floor(x/cell)+':'+Math.floor(z/cell))||[]:props).some(o=>distanceToEdge([x,z],o.a,o.b)<r+o.r)||moving.some(o=>distanceToEdge([x,z],o.a,o.b)<r+o.r))return true
  return buildings.some(b=>{const [l,n,e,t]=b.bounds;if(x<l-wallRadius||x>e+wallRadius||z<n-wallRadius||z>t+wallRadius)return false;const p=[x,z];if(contains(p,b.rings[0])&&!b.rings.slice(1).some(h=>contains(p,h)))return true;return b.rings.some(ring=>ring.some((a,i)=>distanceToEdge(p,a,ring[(i+1)%ring.length])<wallRadius))})}

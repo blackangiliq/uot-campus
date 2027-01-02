@@ -81,7 +81,7 @@ let expansion,fullMap=false,shadowAnchor=null,expansionGuide=null,openWorldJoini
 const returnToPlaza={x:-13,z:57.6}
 let campusLighting,lastLightAt=-1000,smartScreen,loungeStream
 let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=null
-let stadiumSeat=null,stadiumSeatReturn=null
+let stadiumSeat=null,stadiumSeatReturn=null,stadiumTierStand=null
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -210,6 +210,20 @@ function sitStadium(seat){
  Object.assign(player,{x:seat.x,z:seat.z,ground:seat.y,yaw:seat.yaw,pitch:-.04,jump:0,dy:0,sway:0})
  clearKeys();eye(0,0);renderOnce=true;notice('جلست على المدرج · E للنهوض')
 }
+function chooseStadiumTier(standId){
+ const stadium=expansion?.layout.stadium;if(!stadium||stadiumSeat||bicycles?.riding)return
+ stadiumTierStand=standId
+ const occ=occupiedStadiumSeats()
+ for(let i=1;i<=3;i++)$('stadiumTier'+i).disabled=!stadium.nearestSeat(player,occ,expansion.layout.walkable,i,standId)
+ showPanel('stadiumTierPanel')
+}
+function takeStadiumTier(tier){
+ const id=stadiumTierStand,stadium=expansion?.layout.stadium
+ if(dialog!=='stadiumTierPanel'||!id||!stadium)return
+ const seat=stadium.nearestSeat(player,occupiedStadiumSeats(),expansion.layout.walkable,tier,id)
+ if(!seat){$('stadiumTier'+tier).disabled=true;notice('هذه الطبقة ممتلئة، اختار طبقة ثانية');return}
+ closePanel(false);stadiumTierStand=null;sitStadium(seat);if(!touchMode)lockMouse()
+}
 function releaseStadiumSeat(restore=true){
  if(!stadiumSeat)return
  const seat=stadiumSeat;stadiumSeat=null
@@ -241,7 +255,7 @@ function interaction(){
   if(!active||football?.active)return
   if(stadiumSeat)return {kind:'stadium-stand',label:'انهض من المدرج'}
   if(!indoor()){const bikeAction=bicycles?.interaction();if(bikeAction)return bikeAction}
-  if(!indoor()&&expansion?.layout.stadium){const seat=expansion.layout.stadium.nearestSeat(player,occupiedStadiumSeats(),expansion.layout.walkable);if(seat)return {kind:'stadium-seat',seat,label:'اجلس على المدرج'}}
+  if(!indoor()&&expansion?.layout.stadium){const stadium=expansion.layout.stadium,gate=stadium.nearestGate(player);if(gate)return {kind:'stadium-gate',gate,label:'افتح باب الملعب'};const seat=stadium.nearestSeat(player,occupiedStadiumSeats(),expansion.layout.walkable);if(seat)return {kind:'stadium-tier',standId:seat.standId,label:'اختر طبقة المدرج'}}
   if(!indoor()&&footballDoor?.near(player))return {kind:'football',label:'⚽ افتح باب الملعب'}
   if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   if(loungeSeatId)return {kind:'lounge-stand',label:'انهض من الكرسي'}
@@ -276,7 +290,8 @@ function use(){
   if(!action)return
   if(action.kind?.startsWith('bike-'))return bicycles?.use(action)
   if(action.kind==='football')return enterFootball()
-  if(action.kind==='stadium-seat')return sitStadium(action.seat)
+  if(action.kind==='stadium-tier')return chooseStadiumTier(action.standId)
+  if(action.kind==='stadium-gate'){if(expansion.layout.stadium.openGate(action.gate,player))notice('باب الملعب ينفتح ويغلق تلقائياً بعد مرورك');return}
   if(action.kind==='stadium-stand')return releaseStadiumSeat()
   if(action.kind==='lounge-door')return toggleLoungeDoor()
   if(action.kind==='lounge-chair')return requestLoungeChair(action.chair)
@@ -439,13 +454,13 @@ function respawn(){
   play()
   notice(returnPoint?'رجعت للرصيف يم البوابة الرئيسية':'رجعت للساحة · أغراضك بالحقيبة')
 }
-let nearRoad=false
+let nearRoad=false,bikeJumpPulse=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
   if(bicycles?.riding){
    const steer=k('KeyD')-k('KeyA')+stickX+k('ArrowRight')-k('ArrowLeft')
-   const pedal=Math.max(k('KeyW'),k('ArrowUp'),-stickZ),brake=Math.max(k('KeyS'),k('ArrowDown'),k('Space'),stickZ)
-   if(bicycles.walk(dt,{steer,gas:pedal,brake,pitch:p.pitch}))return
+   const pedal=Math.max(k('KeyW'),k('ArrowUp'),-stickZ),reverse=Math.max(k('KeyS'),k('ArrowDown'),stickZ),boost=k('ShiftLeft')||k('ShiftRight')
+   if(bicycles.walk(dt,{steer,gas:pedal,reverse,boost,jump:k('Space')||bikeJumpPulse,pitch:p.pitch})){bikeJumpPulse=false;return}
   }
   if(pianoSeated||loungeSeatId||stadiumSeat){p.jump=p.dy=0;p.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*horizontalGain)*dt;p.pitch=clamp(p.pitch+(k('PageUp')-k('PageDown'))*dt*1.3,-1.46,1.46);eye(dt,0);return}
   if(!active||pranks?.game.ending){eye(dt,0);return}
@@ -520,6 +535,7 @@ function socialGesture(kind){
  if(kind==='clap'){sound.clap();notice('صفّقت للعازف')}else notice( target==='musician'?'حيّيت العازف':'حيّيت '+peer.name)
 }
 function hud(){
+  const driver=bicycles?.role==='driver';$('bikeControls').hidden=!driver;
   const p=player,target=goal
   if(multiplayer?.connected){$('kitBar').hidden=false;$('held').textContent='الحقيبة';$('gear').setAttribute('aria-label','حقيبة الطالب')}
   else $('kitBar').hidden=!registration.gearCount
@@ -642,7 +658,7 @@ function play(lock=!touchMode,joinPublic=true){
   if(first&&joinPublic)multiplayer?.autoPublic()
 }
 function clearKeys(){
-  key.clear();const aim=lookDrag.clear(),stick=stickFinger;stickFinger=null;stickX=stickZ=edgeTurn=0;
+  bikeJumpPulse=false;key.clear();const aim=lookDrag.clear(),stick=stickFinger;stickFinger=null;stickX=stickZ=edgeTurn=0;
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
@@ -665,6 +681,7 @@ function closePanel(relock=true){
   if(dialog==='smartScreen')smartScreen?.close()
   if(dialog==='desk')return registration.close()
   if(dialog==='locationMarker')locationMarker?.cancel()
+  if(dialog==='stadiumTierPanel')stadiumTierStand=null
   if(dialog==='livePianoPanel')liveInstrument?.releaseAll()
   if(dialog==='lesson'){
     Object.assign(player,heldPosition);heldPosition=null;eye(0,0)
@@ -736,6 +753,7 @@ function spawnCampus(destination){
  Object.assign(player,{x,z,yaw:Math.atan2((destination.front?.x??destination.center[0])-x,z-(destination.front?.z??destination.center[1])),pitch:0,jump:0,dy:0,ground:0});eye(0,0);objective();renderOnce=true;
 }
 function inputs(){
+  for(let i=1;i<=3;i++)$('stadiumTier'+i).onclick=()=>takeStadiumTier(i)
   applyShortcutBadges(document)
   $('socialWave').onclick=()=>socialGesture('wave');$('socialClap').onclick=()=>socialGesture('clap')
   if(mobile)$('showWallet').textContent='محفظة الطالب'
@@ -937,7 +955,11 @@ function inputs(){
   stick.addEventListener('pointerdown',e=>{if(dialog||arcade?.active||stickFinger!==null)return;e.preventDefault();notePointer(e);stickFinger=e.pointerId;safeCapture(stick,e.pointerId);moveStick(e)},{passive:false})
   window.addEventListener('pointermove',moveStick,{passive:false,capture:true})
   for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endStick,true);stick.addEventListener('lostpointercapture',endStick)
-  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(!player.jump&&!stadiumSeat&&!bicycles?.riding)player.dy=4.57}}
+  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(bicycles?.riding)bikeJumpPulse=true;else if(!player.jump&&!stadiumSeat)player.dy=4.57}}
+  $('bikeJump').onpointerdown=e=>{e.preventDefault();if(!dialog&&bicycles?.role==='driver')bikeJumpPulse=true}
+  const boostButton=$('bikeBoost');let boostId=null;boostButton.onpointerdown=e=>{if(bicycles?.role!=='driver'||dialog)return;e.preventDefault();boostId=e.pointerId;key.add('ShiftLeft');safeCapture(boostButton,e.pointerId)}
+  const endBoost=e=>{if(boostId!==e.pointerId)return;boostId=null;key.delete('ShiftLeft');safeRelease(boostButton,e.pointerId)}
+  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endBoost,true);boostButton.addEventListener('lostpointercapture',endBoost)
   let runId=null;$('run').onpointerdown=e=>{if(!active||dialog||arcade?.active)return;e.preventDefault();runId=e.pointerId;key.add('ShiftLeft');safeCapture($('run'),e.pointerId)}
   const endRun=e=>{if(runId!==e.pointerId)return;runId=null;key.delete('ShiftLeft');safeRelease($('run'),e.pointerId)};for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endRun,true);$('run').addEventListener('lostpointercapture',endRun)
   window.addEventListener('resize',resolution)

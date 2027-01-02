@@ -28,7 +28,11 @@ export function addCampusExpansion(scene,m,{compact=false,mobile=false}={}){
  }
  function road(a,b,width,material,tint,y){const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.1)return;const nx=-dz/len*width/2,nz=dx/len*width/2;const p=[[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]];for(const q of outsideOriginal(p)){const [l,n,r,t]=boundsOf(q);surfacePolygon(q,y,material,tint,chunk((l+r)/2,(n+t)/2).g)}}
  for(const r of layout.roads){const pedestrian=['footway','path','pedestrian','steps'].includes(r.kind);for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];road(a,b,r.width+.45,m.cement,0xe6d9bf,.012);road(a,b,r.width,pedestrian?m.grey:m.cement,pedestrian?0xdcd9cf:0x99978f,.019)}}
- drawCampusStadium(layout.stadium,chunk,m)
+ drawCampusStadium(layout.stadium,chunk,m,(p,len)=>{
+  const g=new T.Group();chunk(...p).g.add(g);const b=kit(g,m)
+  return {b,update(a,c){g.position.set(a[0],0,a[1]);g.rotation.y=-Math.atan2(c[1]-a[1],c[0]-a[0]);g.updateMatrixWorld(true)}}
+ })
+ layout.stadium?.updateGates({x:0,z:0})
  // A continuous visible virtual fence marks the public map perimeter. Match
  // the existing local visual language; the old fences and doors are untouched.
  let fenceSegments=0;
@@ -131,7 +135,7 @@ export function addCampusExpansion(scene,m,{compact=false,mobile=false}={}){
  }
  function update(player,night=0){
   for(const c of chunks.values()){const b=c.bounds,dx=Math.max(b.min.x-player.x,0,player.x-b.max.x),dz=Math.max(b.min.z-player.z,0,player.z-b.max.z);c.g.visible=Math.hypot(dx,dz)<(compact?82:mobile?105:130)}
-  litWindows.emissiveIntensity=night*.75;lampPool.opacity=night*.78;layout.moving.length=0
+  litWindows.emissiveIntensity=night*.75;lampPool.opacity=night*.78;layout.moving.length=0;if(layout.stadium)layout.moving.push(...layout.stadium.updateGates(player))
   if(industry){
    const d=Math.hypot(player.x-industry.position.x,player.z-industry.position.z)
    for(const [kind,door] of Object.entries(industry.sideDoors||{})){
