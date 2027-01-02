@@ -27,7 +27,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  function applySeat(holder){seat=holder||null;onSeat(seat,!!seat&&seat.id===id)}
  const report=m=>{el('onlineStatus').textContent=m}
  const voice=createVoice({send,peers:()=>new Map([...peers].filter(([i])=>!blocked.has(i))),self:()=>id,report,onMicEnded:()=>{wantTalk=false;++talkGeneration;idleVoice();setStatus(joined?'connected':'idle');notice('توقف المايك من الجهاز؛ اضغط المايك لإعادة تشغيله.')},onLevel:level=>{const mic=el('onlineVoiceHud');mic.classList.toggle('speaking',level>.025);mic.style?.setProperty('--mic-level',level.toFixed(3));mic.style?.setProperty('--mic-glow',(level*9).toFixed(1)+'px')}})
- function send(payload){if(ws?.readyState!==WebSocket.OPEN)return false;try{ws.send(JSON.stringify(payload));return true}catch{return false}}
+ function send(payload){if(ws?.readyState!==WebSocket.OPEN)return false;if(payload?.type==='voice-relay-frame'&&ws.bufferedAmount>32768)return false;try{ws.send(JSON.stringify(payload));return true}catch{return false}}
  function setStatus(state){
   const connected=state==='connected'
   el('onlineJoin').hidden=connected
@@ -88,7 +88,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(m.type==='hello'){send({type:'join',name:nickname,avatar:avatarChoice});return}
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
-    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'الساحة العامة':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن');restoreVoice()
+    joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'العالم المفتوح':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن');restoreVoice()
     if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});lectureHost=m.lectureHost||null;onLounge({type:'lecture-stream',host:lectureHost});return
    }
    if(!joined)return
@@ -116,6 +116,9 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    }
    if(m.type==='voice-denied'){resetVoice();report(m.message)}
    if(m.type==='signal'&&!blocked.has(m.from))voice.signal(m.from,m.data)
+   if(m.type==='voice-relay'&&!blocked.has(m.from))voice.relayControl(m.from,m.enabled===true)
+   if(m.type==='voice-relay-frame'&&!blocked.has(m.from))voice.relayFrame(m.from,m.frame)
+   if(m.type==='voice-relay-denied')voice.relayDenied(m.to)
    if(m.type==='error')report(m.message)
  }
  function connect(){
@@ -129,7 +132,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(ws!==socket)return
    clearTimeout(watchdog);ws=null;joined=false;onPiano(false,null);applySeat(null);resetVoice(true);clearPeers();setStatus('idle')
    if(requested&&attempt<3){retry=setTimeout(connect,1000*2**attempt++);report('انقطع الاتصال. جاري إعادة المحاولة…')}
-   else {requested=false;resetVoice();setStatus('idle');report('تعذّر الاتصال. تأكد من الرابط والإنترنت، أو أن الغرفة ليست ممتلئة.')}
+   else {requested=false;resetVoice();setStatus('idle');report('تعذّر الاتصال. تأكد من الرابط والإنترنت، أو أن الغرفة ليست ممتلئة.');notice('الأونلاين غير متصل · افتح أونلاين لإعادة المحاولة')}
   }
  }
  async function api(path,data){
@@ -150,14 +153,12 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   try{localStorage.setItem('campusAvatarChoice',avatarChoice)}catch{}
  }
  try{selectAvatar(localStorage.getItem('campusAvatarChoice'))}catch{selectAvatar('male')}
- try{const saved=clean(localStorage.getItem('uot.campus.onlineName.v1'),24);if(saved)el('onlineName').value=saved}catch{}
  el('launchAvatar').onchange=e=>selectAvatar(e.target.value)
  el('launchAvatar').onpointerdown=e=>e.stopPropagation()
  el('onlineAvatar').onchange=e=>selectAvatar(e.target.value)
  function applyNickname(){
   nickname=clean(el('onlineName').value,24)||'زائر '+String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,'0')
   el('onlineName').value=nickname
-  try{localStorage.setItem('uot.campus.onlineName.v1',nickname)}catch{}
  }
  async function enterPublic(){
   if(requested||busy)return
@@ -167,7 +168,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    if(!await loadEndpoint())throw Error('خادم الأونلاين غير مربوط بعد')
    if(epoch!==joinEpoch)return
    room='';roomToken='public';roomKind='public';requested=true;joined=false;spawned=false;attempt=0;el('onlineMessages').replaceChildren();connect()
-  }catch(e){report(e.message||'تعذر دخول الساحة العامة')}
+  }catch(e){const message=e.message||'تعذر دخول العالم المفتوح';report(message);notice(message+' · افتح أونلاين لإعادة المحاولة')}
   finally{busy=false;el('onlineEnterPublic').disabled=false}
  }
  function autoPublic(){if(!autoStarted){autoStarted=true;enterPublic()}}
@@ -197,7 +198,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  function ensureVoice(){
   if(!joined)return false
   if(voice.enabled)return true
-  if(!voiceExplained){voiceExplained=true;notice('صوت مباشر بين اللاعبين دون تسجيل؛ استخدمه فقط مع أشخاص تثق بهم.')}
+  if(!voiceExplained){voiceExplained=true;notice('الصوت اختياري: مباشر عند الإمكان، ويمر عبر الخادم عند التعذر دون تسجيل. فعّله مع أشخاص تثق بهم.')}
   voicePending=true
   if(!voice.enable()){voicePending=false;notice('تعذّر اتصال الصوت');return false}
   const generation=++voiceGeneration
@@ -274,7 +275,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,get selfId(){return id},get loungePeers(){return [...peers.values()].map(p=>({id:p.id,chair:p.chair||null}))},sendLounge(payload){return joined&&['lounge-chair','lounge-door','lecture-stream','lecture-signal'].includes(payload?.type)&&send(payload)},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request','screen-fit'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
+ return {open,leave,frame,autoPublic,joinPublic:enterPublic,get selfId(){return id},get loungePeers(){return [...peers.values()].map(p=>({id:p.id,chair:p.chair||null}))},sendLounge(payload){return joined&&['lounge-chair','lounge-door','lecture-stream','lecture-signal'].includes(payload?.type)&&send(payload)},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request','screen-fit'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
   nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
   sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

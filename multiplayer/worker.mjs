@@ -13,6 +13,7 @@ const secret=()=>crypto.randomUUID().replaceAll("-","")
 export async function passwordHash(salt,password){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+"|"+password))),x=>x.toString(16).padStart(2,"0")).join("")}
 const cors=(response,origin)=>{const h=new Headers(response.headers);h.set("Access-Control-Allow-Origin",origin);h.set("Vary","Origin");h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(response.body,{status:response.status,headers:h})}
 const MAX_PLAYERS=20,MAX_VOICE=20
+const MAX_RELAY_PEERS=6,MAX_RELAY_PACKETS_PER_ROOM=24,RELAY_FRAME_B64=2408
 const MAX_LEN=16384
 const PIANO_TRACKS=Object.freeze({'private-interstellar':159.87,'private-floating':69.59,'private-comptine':35.97})
 const allowedOrigin=(origin,env)=>origin==='https://hmhmsab89-lgtm.github.io'||origin==='https://blackangiliq.github.io'||(env.DEV_ORIGIN&&origin===env.DEV_ORIGIN)
@@ -22,13 +23,13 @@ const publicPeer=p=>({id:p.id,name:p.name,voice:p.voice,pos:p.pos,avatar:avatarC
 const finite=n=>typeof n==='number'&&Number.isFinite(n)
 export function validPosition(p){
  if(!p||!['x','y','z','yaw'].every(k=>finite(p[k])))return null
- if(Math.abs(p.x)>300||Math.abs(p.z)>300||p.y< -10||p.y>50||!Number.isInteger(p.zone)||p.zone< -1||p.zone>12)return null
+ if(Math.abs(p.x)>500||Math.abs(p.z)>500||p.y< -10||p.y>50||!Number.isInteger(p.zone)||p.zone< -1||p.zone>12)return null
  return {x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100,z:Math.round(p.z*100)/100,yaw:Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw)),zone:p.zone,...(p.phone===true&&p.zone!==FOOTBALL.zone?{phone:true}:{})}
 }
 export default {
  async fetch(request,env){
   const url=new URL(request.url)
-  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain'}})
+  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain','x-uot-voice-relay':'1'}})
   if(['/rooms','/rooms/create','/rooms/join'].includes(url.pathname)){
    const origin=request.headers.get('Origin')
    if(!allowedOrigin(origin,env))return new Response('Forbidden',{status:403})
@@ -43,7 +44,29 @@ export default {
  }
 }
 export class CampusRoom {
- constructor(ctx,env){this.ctx=ctx;this.env=env}
+ constructor(ctx,env){this.ctx=ctx;this.env=env;this.relayWindow={at:0,count:0}}
+ relayPeer(ws,id){return this.sockets().find(s=>s!==ws&&s.deserializeAttachment()?.id===id)}
+ clearRelay(ws,p){for(const id of p.relayPeers||[]){const target=this.relayPeer(ws,id);if(!target)continue;const v=target.deserializeAttachment();v.relayPeers=(v.relayPeers||[]).filter(x=>x!==p.id);target.serializeAttachment(v);this.send(target,{type:'voice-relay',from:p.id,enabled:false})}p.relayPeers=[]}
+ relayMessage(ws,p,m,now){
+  if(!p.voice||!p.voiceRelay)return
+  if(m.type==='voice-relay-request'||m.type==='voice-relay-stop'){
+   if(typeof m.to!=='string'||m.to===p.id)return
+   const target=this.relayPeer(ws,m.to);if(!target)return
+   const v=target.deserializeAttachment(),a=p.relayPeers||[],b=v.relayPeers||[],active=m.type==='voice-relay-request'
+   if(active&&(!v.voice||!v.voiceRelay||(!a.includes(v.id)&&a.length>=MAX_RELAY_PEERS)||(!b.includes(p.id)&&b.length>=MAX_RELAY_PEERS))){this.send(ws,{type:'voice-relay-denied',to:m.to});return}
+   p.relayPeers=active?[...new Set([...a,v.id])]:a.filter(x=>x!==v.id);v.relayPeers=active?[...new Set([...b,p.id])]:b.filter(x=>x!==p.id)
+   ws.serializeAttachment(p);target.serializeAttachment(v);this.send(ws,{type:'voice-relay',from:v.id,enabled:active});this.send(target,{type:'voice-relay',from:p.id,enabled:active});return
+  }
+  if(m.type!=='voice-relay-frame'||!Array.isArray(m.to)||m.to.length>MAX_RELAY_PEERS||typeof m.frame!=='string'||m.frame.length!==RELAY_FRAME_B64||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.frame)||now-(p.relayFrameAt||0)<220)return
+  const allowed=new Set(p.relayPeers||[]),targets=[];for(const id of new Set(m.to)){if(!allowed.has(id))continue;const target=this.relayPeer(ws,id),v=target?.deserializeAttachment();if(v?.voice&&v.voiceRelay&&(v.relayPeers||[]).includes(p.id))targets.push(target)}
+  if(!targets.length)return
+  if(now-this.relayWindow.at>=1000)this.relayWindow={at:now,count:0}
+  if(this.relayWindow.count>=MAX_RELAY_PACKETS_PER_ROOM)return
+  this.relayWindow.count++;p.relayFrameAt=now;ws.serializeAttachment(p)
+  // Transient forwarding only. Never store, record or log the audio.
+  for(const target of targets)this.send(target,{type:'voice-relay-frame',from:p.id,frame:m.frame})
+ }
+
  sockets(){return this.ctx.getWebSockets()}
  seatHolder(except){return this.peers(except).find(p=>p.seated===true)||null}
  pianoState(now){
@@ -288,6 +311,7 @@ export class CampusRoom {
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(['voice-relay-request','voice-relay-stop','voice-relay-frame'].includes(m.type)){this.relayMessage(ws,p,m,now);return}
   if(['lounge-door','lounge-chair','lecture-stream','lecture-signal'].includes(m.type)){this.loungeMessage(ws,p,m,now);return}
   if(['screen-share','screen-stop','screen-request','screen-fit'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
   if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
@@ -355,7 +379,7 @@ export class CampusRoom {
    if(now-p.voiceAt<500)return
    const enable=m.enabled===true
    if(enable&&!p.voice&&this.peers(ws).filter(x=>x.voice).length>=MAX_VOICE){this.send(ws,{type:'voice-denied',message:'الغرفة الصوتية ممتلئة (20 شخصاً)'});return}
-   p.voice=enable;p.voiceAt=now;ws.serializeAttachment(p);this.broadcast({type:'voice',id:p.id,enabled:enable});return
+   if(!enable)this.clearRelay(ws,p);p.voice=enable;p.voiceRelay=enable&&m.relay===true;p.voiceAt=now;ws.serializeAttachment(p);this.broadcast({type:'voice',id:p.id,enabled:enable});return
   }
   if(m.type==='signal'&&p.voice){
    if(now-p.signalAt>1000){p.signalAt=now;p.signals=0}
@@ -371,6 +395,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.releaseChair(ws,p);if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.clearRelay(ws,p);this.releaseChair(ws,p);if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }

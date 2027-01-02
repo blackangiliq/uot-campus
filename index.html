@@ -46,7 +46,7 @@
       <label class="launch-avatar">اختار شخصيتك <select id="launchAvatar" aria-label="اختيار الشخصية"><option value="male">ولد · طالب</option><option value="female">بنت · طالبة</option></select></label>
       <button class="primary" id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.6c0-1.5 1.4-2.2 2.6-1.5l12 7.4c1.2.7 1.2 2.3 0 3l-12 7.4c-1.2.7-2.6 0-2.6-1.5Z"/></svg><span id="startText">ابدأ في الساحة العامة</span></button>
       <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> للحركة <em></em><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg> للنظر <em></em><kbd>E</kbd> تفاعل <em></em><kbd>Esc</kbd> إظهار الماوس</div>
-      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="onlineLaunch">الغرف الخاصة والأونلاين</button><button id="offlineLaunch">لعب فردي</button><small class="online-launch-note">الدخول العام باسم مستعار، ومشاركة الحركة داخل اللعبة فقط. المايك مغلق افتراضياً.</small>
+      <div class="touchHint">اسحب يمين الشاشة للنظر</div><button id="onlineLaunch">الغرف الخاصة والأونلاين</button><button id="offlineLaunch">لعب فردي</button><button id="fullCampusLaunch" type="button">🌐 العالم المفتوح · أونلاين</button><small class="online-launch-note">الدخول العام باسم مستعار، ومشاركة الحركة داخل اللعبة فقط. المايك مغلق افتراضياً.</small>
     </div>
     <div id="touch">
       <div id="stick"><div></div></div>
@@ -76,7 +76,7 @@
 <form id="onlineJoin"><label>اسمك باللعبة<input id="onlineName" maxlength="24" autocomplete="off" placeholder="اسم مستعار تلقائي"></label>
 <label>شكل شخصيتك<select id="onlineAvatar" aria-label="شكل الشخصية"><option value="male">ولد · طالب</option><option value="female">بنت · طالبة</option></select></label>
 <div class="online-row"><button id="onlineModePublic" type="button" aria-pressed="true">🌐 الساحة العامة</button><button id="onlineModePrivate" type="button" aria-pressed="false">🔒 غرفة خاصة</button></div>
-<button id="onlineEnterPublic" class="primary" type="button">دخول الساحة العامة</button>
+<button id="onlineEnterPublic" class="primary" type="button">دخول العالم المفتوح</button>
 <div id="onlinePrivateFields" hidden>
 <label>رمز الغرفة<input id="onlineCode" maxlength="3" pattern="[0-9]{3}" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="مثلاً 321"></label>
 <label>كلمة المرور (اختيارية، 6 أحرف فأكثر)<input id="onlinePassword" type="password" maxlength="64" autocomplete="off" placeholder="إذا كانت الغرفة محمية"></label>
@@ -87,7 +87,7 @@
 <ul id="onlineMembers" aria-label="اللاعبون"></ul>
 <h3>شات الغرفة</h3><div id="onlineMessages" role="log" aria-live="polite"></div>
 <form id="onlineChatForm"><input id="onlineMessage" maxlength="240" aria-label="رسالة" autocomplete="off" placeholder="اكتب رسالة…"><button class="primary" type="submit">إرسال</button></form>
-<small>الصوت اختياري. استخدم أيقونتي المايك والسماعة في واجهة اللعبة. اتصال مباشر بين الأجهزة دون تسجيل، وقد يكشف عنوان IP؛ فعّله مع أشخاص تثق بهم.</small>
+<small>الصوت اختياري. استخدم أيقونتي المايك والسماعة في واجهة اللعبة. اتصال مباشر إن أمكن، وعند تعذّره يمر الصوت عبر خادم اللعبة دون تسجيل أو تخزين. الاتصال المباشر قد يكشف عنوان IP؛ فعّله مع أشخاص تثق بهم.</small>
 </div><p id="onlineStatus" role="status"></p><div class="online-row"><button id="onlineLeave" hidden>اللعب الفردي</button><button data-close>رجوع للتجول</button></div>
 </section></div>
   <div class="overlay" id="menu" hidden>
@@ -114,7 +114,7 @@
   <div class="overlay" id="mapScreen" hidden>
     <section>
       <header><h1>خريطة الحرم</h1><button data-close aria-label="إغلاق">×</button></header>
-      <canvas id="bigMap" width="990" height="770"></canvas>
+      <canvas id="bigMap" width="990" height="770"></canvas><button id="campusMapToggle" type="button">خريطة الجامعة الكاملة</button><div id="campusDestinations" class="row" hidden><select id="campusDestinationSelect" aria-label="وجهة داخل الحرم"></select><button id="campusDestinationGo" type="button">انتقل للوجهة</button></div>
       <div class="dest-group">
         <p>اختر طابقاً للانتقال إلى الممر</p>
         <div class="row floors" id="floors"></div>

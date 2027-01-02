@@ -21,7 +21,10 @@ export default defineConfig({
       writeFileSync('UOT-Campus.html',offline)
       mkdirSync('docs',{recursive:true})
       writeFileSync('docs/index.html',offline)
+      // A second stable entry point bypasses stale caches for the directory URL.
+      writeFileSync('docs/play.html',offline)
       writeFileSync('docs/.nojekyll','')
+      if(existsSync('public/campus-full'))cpSync('public/campus-full','docs/campus-full',{recursive:true})
       if(existsSync('public/multiplayer-config.json'))cpSync('public/multiplayer-config.json','docs/multiplayer-config.json')
       if(existsSync('public/smart-screen'))cpSync('public/smart-screen','docs/smart-screen',{recursive:true})
       if(existsSync('public/phone-handouts'))cpSync('public/phone-handouts','docs/phone-handouts',{recursive:true})
