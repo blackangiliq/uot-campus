@@ -16,13 +16,14 @@ import {buildStreet} from './street.js'
 import {heading,place,map} from './navigation.js'
 import {createCampusGuide} from './route.js'
 import {createAmbience} from './ambience.js'
-import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layout.js'
+import {gate,sideGate,campusBounds,courtZ,courtX,playerRadius,inCafe,onLane,rody} from './layout.js'
 import {createClub} from './club.js'
 import {createPranks} from './pranks.js'
 import {createDucks} from './ducks.js'
 import {createFootballDoor,createFootballArena,SPORT_VIEW} from './footballArena.js'
 import {FOOTBALL} from '../multiplayer/football-rules.mjs'
 import {studentNear} from './secrets.js'
+import {ZAIN,match} from './badminton.js'
 import {campusPrompt,teaObjective,talk} from './campusLife.js'
 import {bakeCourtyard,skyDome} from './daylight.js'
 import {campusTime,createCampusLighting} from './dayNight.js'
@@ -52,7 +53,7 @@ const spawnPoints=[
   [25.72,gate.z,-Math.PI/2,.017],
   [8.75,28.38,0,-.24],
   [.12,14.62,2.02,-.22],
-  [12.85,58.11,2.6,-.23],
+  [3.88,66.1,Math.PI,-.06],
   [22.03,13.04,-.054,-.017],
   [11.35,28.93,Math.PI,-.12],
   [10.44,39.11,-2.126,-.18],
@@ -211,6 +212,10 @@ function receiveLounge(m){
 function interaction(){
   if(!active||football?.active)return
   if(!indoor()&&footballDoor?.near(player))return {kind:'football',label:'⚽ افتح باب الملعب'}
+  if(!indoor()&&match.canSmash&&Math.hypot(player.x+8.83,player.z-83.8)<12)
+    return {label:'خلي علي يكبس على جعفر',smash:true}
+  if(!indoor()&&Math.hypot(player.x-ZAIN.x,player.z-ZAIN.z)<2.2)
+    return {label:'احچِ ويا زين العابدين',say:'زين العابدين: هذا 5 كيم يفوز علي راسم على جعفر!'}
   if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   if(loungeSeatId)return {kind:'lounge-stand',label:'انهض من الكرسي'}
   const virtualPos={...player,zone:floor}
@@ -242,6 +247,8 @@ function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
+  if(action.smash)return match.smash()
+  if(action.say)return notice(action.say)
   if(action.kind==='football')return enterFootball()
   if(action.kind==='lounge-door')return toggleLoungeDoor()
   if(action.kind==='lounge-chair')return requestLoungeChair(action.chair)
@@ -418,6 +425,10 @@ function walk(dt){
     resolve(traffic.cars)
     const [west,north,east,south]=campusBounds
     p.x=clamp(p.x,west,east);p.z=clamp(p.z,north,south)
+    if(p.z>courtZ){
+      if(lastZ>courtZ)p.x=clamp(p.x,...courtX)
+      else if(p.x<courtX[0]||p.x>courtX[1])p.z=courtZ
+    }
     const hazard=onLane(p)
     if(hazard&&!nearRoad)notice('انتبه للسيارات · الشارع باتجاهين')
     nearRoad=hazard

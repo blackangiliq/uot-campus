@@ -530,7 +530,7 @@ function skyline(b) {
     }
     for(let i=0;i<8;i++){
       const h=6+Math.floor(rnd()*5)*3.2
-      if(side<0||i>=2)b.box(0xb69e83,15,h/2,side*(69+i*11.5),17,h,11.4)
+      if(side<0||i>=4)b.box(0xb69e83,15,h/2,side*(69+i*11.5),17,h,11.4)
     }
   }
 }

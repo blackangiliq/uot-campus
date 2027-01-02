@@ -51,30 +51,82 @@ export function approachRoad(scene,solid,m){
   directions(-3.39,29.86,Math.PI,[2])
 
   directions(19.14,33.35,Math.PI/2,[0,1])
-  // Edge of the red multi-use sports court beyond the arch.
-  flat(3.72,78.2,35.55,20.6,m.cement,.013,0xc06963)
-  flat(3.72,78.2,28.3,15.13,m.cement,.019,0x8ba792)
-  for(const zz of [70.62,85.78])box(3.72,.026,zz,28.38,.022,.086,white)
-  for(const x of [-10.46,3.72,17.9])box(x,.026,78.2,.083,.022,15.25,white)
-  for(let i=0;i<44;i++){
-    const at=j=>[3.72+2.42*Math.cos(j*Math.PI/22),.033,78.2+2.42*Math.sin(j*Math.PI/22)]
-    beam(at(i),at(i+1),.055,white)
+  // Sports ground: badminton | basketball (FIBA 28x15) | badminton (BWF 13.4x6.1).
+  const cx=3.72,cz=83.8
+  const line=(x,zz,w,d)=>box(x,.026,zz,w,.014,d,white)
+  const arc=(x,zz,r,from,to,w=.05)=>{
+    const at=i=>{const t=from+(to-from)*i/32;return [x+r*Math.cos(t),.033,zz+r*Math.sin(t)]}
+    for(let i=0;i<32;i++)beam(at(i),at(i+1),w,white)
   }
-  for(let i=0;i<2;i++){
-    const x=i?18.4:-10.96,dir=i?-1:1
-    cyl(x,1.76,78.2,.096,3.52,green)
-    box(x+dir*.69,3.256,78.2,1.38,.089,.107,silver)
-    box(x+dir*1.36,3.356,78.2,.07,1.08,1.85,white)
-    box(x+dir*1.667,3.03,78.2,.573,.044,.461,0xc64519)
+  flat(cx,cz,35.55,31.8,m.cement,.013,0xc06963)
+  flat(cx,cz,15,28,m.cement,.019,0x8ba792)
+  for(const s of [-1,1]){line(cx+s*7.5,cz,.05,28.05);line(cx,cz+s*14,15.05,.05)}
+  line(cx,cz,15,.05);arc(cx,cz,1.8,0,Math.PI*2)
+  for(const d of [1,-1]){
+    const end=cz-14*d,hoop=end+1.575*d,ft=end+5.8*d
+    for(const s of [-1,1]){
+      line(cx+s*2.45,end+2.9*d,.05,5.8)
+      line(cx+s*6.6,end+1.495*d,.05,2.99) // three-point corners, 0.9 m inside
+    }
+    line(cx,ft,4.95,.05)
+    const a0=Math.asin(1.415/6.75),flip=t=>d*t
+    arc(cx,ft,1.8,0,flip(Math.PI))
+    arc(cx,hoop,6.75,flip(a0),flip(Math.PI-a0))
+    arc(cx,hoop,1.25,0,flip(Math.PI))
+    cyl(cx,1.7,end-.6*d,.1,3.4,green);solid(cx,end-.6*d,.25,.25)
+    box(cx,3.35,end+.3*d,.12,.12,1.8,silver)
+    box(cx,3.425,end+1.2*d,1.8,1.05,.04,white)
+    arc(cx,hoop,.225,0,Math.PI*2,.025)
+  }
+  // arc() draws at floor height; rims sit at 3.05 m.
+  for(const d of [1,-1]){
+    const hoop=cz-(14-1.575)*d
+    const at=i=>[cx+.225*Math.cos(i*Math.PI/8),3.05,hoop+.225*Math.sin(i*Math.PI/8)]
+    for(let i=0;i<16;i++)beam(at(i),at(i+1),.02,0xc64519)
   }
   const net=mapped(surface(64,64,(g,w,h)=>{
     g.strokeStyle='#374647';g.lineWidth=2
     g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(0,h);g.lineTo(w,0);g.stroke()
   }),[.141,.141],{alphaTest:.23})
-  for(let i=0;i<=12;i++)cyl(-14.12+i*3,2.13,67.3,.052,4.26,green)
-  for(const y of [.18,2.19,4.23])box(3.88,y,67.3,36,.043,.043,silver)
-  face(3.88,2.2,67.3,36,4.08,net,0xffffff,Math.PI)
-  solid(3.88,67.29,36,.122)
+  for(const x of [cx-12.55,cx+12.55]){
+    flat(x,cz,6.1,13.4,m.cement,.019,0x4f7f9a)
+    for(const s of [-1,1]){
+      line(x+s*3.03,cz,.04,13.4);line(x+s*2.57,cz,.04,13.4)
+      line(x,cz+s*6.68,6.1,.04);line(x,cz+s*5.92,6.1,.04);line(x,cz+s*1.98,6.1,.04)
+      line(x,cz+s*4.34,.04,4.72)
+      cyl(x+s*3.05,.775,cz,.035,1.55,silver,m.metal)
+    }
+    for(const turn of [0,Math.PI])face(x,1.144,cz,6.1,.76,net,0xffffff,turn)
+    box(x,1.524,cz,6.1,.06,.03,white)
+    solid(x,cz,6.15,.1)
+  }
+  // Fence with an open 3 m doorway (x 2.38 to 5.38).
+  for(let i=0;i<=12;i++)if(i!==6)cyl(-14.12+i*3,2.13,67.3,.052,4.26,green)
+  for(const x of [2.38,5.38])cyl(x,2.13,67.3,.07,4.26,green)
+  box(3.88,4.23,67.3,36,.043,.043,silver)
+  for(const [from,to] of [[-14.12,2.38],[5.38,21.88]]){
+    const x=(from+to)/2,w=to-from
+    for(const y of [.18,2.19])box(x,y,67.3,w,.043,.043,silver)
+    face(x,2.2,67.3,w,4.08,net,0xffffff,Math.PI)
+    solid(x,67.29,w,.122)
+  }
+  // West, east and south sides.
+  const back=99.9
+  for(const x of [-14.12,21.88]){
+    const len=back-67.3,mid=(back+67.3)/2
+    for(let i=1;i<=11;i++)cyl(x,2.13,67.3+len*i/11,.052,4.26,green)
+    for(const y of [.18,2.19,4.23])box(x,y,mid,.043,.043,len,silver)
+    face(x,2.2,mid,len,4.08,net,0xffffff,x<0?Math.PI/2:-Math.PI/2)
+    solid(x,mid,.122,len)
+  }
+  for(let i=1;i<12;i++)cyl(-14.12+i*3,2.13,back,.052,4.26,green)
+  for(const y of [.18,2.19,4.23])box(3.88,y,back,36,.043,.043,silver)
+  face(3.88,2.2,back,36,4.08,net,0xffffff,Math.PI)
+  solid(3.88,back,36,.122)
+  // Gate leaf swung open into the court.
+  for(const y of [.18,1.2,2.4])box(2.38,y,68.75,.06,.06,2.9,green)
+  for(const zz of [67.35,68.75,70.15])box(2.38,1.29,zz,.06,2.28,.06,green)
+  solid(2.38,68.75,.1,2.9)
   for(const x of [-4,6.2,16.2]){
     cyl(x,2.21,63.08,.067,4.42,silver,m.metal);solid(x,63.08,.145,.145)
     cyl(x,.18,63.08,.196,.36,0x807b74)

@@ -3,7 +3,9 @@
 export const gate=Object.freeze({x:23.85,z:57.6,width:10.2})
 export const sideGate=Object.freeze({x:gate.x,z:30.85,width:3.48})
 export const playerRadius=.264
-export const campusBounds=[-14,-22.79,54.68,66.9]
+export const campusBounds=[-14,-22.79,54.68,99.6]
+// South of the fence only the sports ground is walkable.
+export const courtZ=66.9,courtX=Object.freeze([-13.8,21.3])
 export const fenceSections=[
   [-65,sideGate.z-sideGate.width/2],
   [sideGate.z+sideGate.width/2,gate.z-gate.width/2],

@@ -34,6 +34,7 @@ export function place({x,z}){
   if(Math.hypot(x-yousef.x,z-yousef.z)<3.1)return 'عزف يوسف'
   if(Math.hypot(x-murtadha.x,z-murtadha.z)<3.1)return 'مكتب مرتضى'
   if(x>3.86&&x<18.14&&z>31.83&&z<46.15)return 'حديقة الطلبة'
+  if(x<21.5&&z>64)return 'ملعب الريشة'
   if(x<24&&z>51)return 'ساحة البوابة'
   if(Math.hypot(x-technician.x,z-technician.z)<2.4)return 'موظف الصيانة'
   if(x>=24)return x>=27?'الشارع الرئيسي':'رصيف الجامعة'
@@ -74,6 +75,8 @@ export function map(player,target,large=false,route=[],radar=null){
   rect(10,32,2,14,'#b5afa1');rect(4,38,14,2,'#b5afa1')
   for(const x of [7.15,15.35])for(const z of [35.21,43.2])circle(x,z,1.65,'#3a5d42')
   rect(19.43,-22.7,4.39,29.8,'#aba493')
+  rect(-14.05,67.9,35.55,31.8,'#c06963');rect(-3.78,69.8,15,28,'#8ba792')
+  for(const x of [-11.88,13.22])rect(x,77.1,6.1,13.4,'#4f7f9a')
   circle(technician.x,technician.z,.68,'#1f3539')
   circle(technician.x,technician.z,.47,'#ff9c4d')
 
