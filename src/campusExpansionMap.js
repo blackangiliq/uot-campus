@@ -12,6 +12,7 @@ export function paintExpansionLayer(g,layout,scale,large,full,cx,cz){
  for(const a of layout.roads){if(!near(a.points))continue;g.beginPath();g.moveTo(...a.points[0]);for(const p of a.points.slice(1))g.lineTo(...p);g.strokeStyle=['path','footway','pedestrian','steps'].includes(a.kind)?'#b5afa1':'#8c8f88';g.lineWidth=a.width;g.lineJoin='round';g.lineCap='round';g.stroke()}
  for(const a of layout.buildings)if(near(a.rings[0]))poly(a.rings[0],'#777f81','#b8b9b5')
  for(const {a,b} of layout.fence){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle='#263536';g.lineWidth=.63;g.stroke()}
+ if(layout.stadium){const s=layout.stadium;for(const {a,b} of s.fence){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineWidth=.36;g.strokeStyle='#b4c6c6';g.stroke()}for(const stand of s.stands)for(const row of stand.rows){g.beginPath();g.moveTo(...row.a);g.lineTo(...row.b);g.lineWidth=.55;g.strokeStyle='#738995';g.stroke()}}
  for(const gate of [...layout.gates,...(layout.landmarks||[])]){g.fillStyle='#e9c269';g.beginPath();g.arc(...gate.center,full?2.8:.7,0,Math.PI*2);g.fill()}
  g.restore();
 }

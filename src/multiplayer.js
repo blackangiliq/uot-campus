@@ -1,3 +1,4 @@
+import {BICYCLE_VERSION,bikeSeat,bikeRole} from '../multiplayer/bicycle-rules.mjs'
 import * as T from 'three'
 import './multiplayer.css'
 import {createVoice} from './multiplayerVoice.js'
@@ -20,7 +21,7 @@ function createAvatar(name,id,avatar){
 }
 function releaseAvatar(a){a.root.removeFromParent();a.texture.dispose();a.label.material.dispose();a.student.dispose();if(a.teamDisc){a.teamDisc.geometry.dispose();a.teamDisc.material.dispose()}}
 
-export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{},onScreen=()=>{},onLounge=()=>{}}){
+export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=>{},onSeat=()=>{},onPianoNote=()=>{},onGesture=()=>{},onFootball=()=>{},onScreen=()=>{},onLounge=()=>{},onBicycle=()=>{},bicyclePose=()=>null,stadiumSeatForPose=()=>null}){
  const peers=new Map(),avatars=new Map(),blocked=new Set()
  let ws=null,id=null,room='',nickname='',joined=false,requested=false,attempt=0,retry=null,watchdog=null,endpoint='',lastPos='',unread=0,roomToken='',roomKind='public',mode='public',busy=false,spawned=false,autoStarted=false,joinEpoch=0,avatarChoice='male'
  let voiceConfirmed=false,voicePending=false,voiceGeneration=0,talkGeneration=0,wantTalk=false,wantListen=false,seat=null,lectureHost=null,presentationOwner=null
@@ -68,7 +69,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
    const chat=el('onlineMessages');chat.append(line);while(chat.children.length>100)chat.firstElementChild.remove();chat.scrollTop=chat.scrollHeight
    if(el('onlinePanel').hidden&&msg.id!==id){unread++;setStatus('connected')}
  }
- function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;lectureHost=null;presentationOwner=null;onScreen({type:'screen-reset'});onLounge({type:'lounge-reset'})}
+ function clearPeers(){for(const a of avatars.values())releaseAvatar(a);avatars.clear();peers.clear();blocked.clear();id=null;lectureHost=null;presentationOwner=null;onBicycle({type:'bike-reset'});onScreen({type:'screen-reset'});onLounge({type:'lounge-reset'})}
  function resetVoice(preserve=false){++voiceGeneration;++talkGeneration;if(!preserve){wantTalk=false;wantListen=false}voice.stop(false);voiceConfirmed=false;voicePending=false;setStatus(joined?'connected':'idle')}
  async function loadEndpoint(){
   if(endpoint)return endpoint
@@ -85,14 +86,16 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  function removePeer(peerId){peers.delete(peerId);voice.drop(peerId);if(avatars.has(peerId)){releaseAvatar(avatars.get(peerId));avatars.delete(peerId)}roster()}
  function process(m){
    if(!m||typeof m!=='object')return
-   if(m.type==='hello'){send({type:'join',name:nickname,avatar:avatarChoice});return}
+   if(m.type==='hello'){send({type:'join',name:nickname,avatar:avatarChoice,bikeVersion:BICYCLE_VERSION});return}
    if(m.type==='welcome'){
     clearTimeout(watchdog);clearPeers();id=m.id;for(const p of m.peers||[])if(p.id!==id)peers.set(p.id,p)
     joined=true;requested=true;attempt=0;lastPos='';el('onlineRoomCode').textContent=room;el('onlineRoomKind').textContent=roomKind==='public'?'العالم المفتوح':'الغرفة الخاصة';el('onlineRoomCode').hidden=roomKind==='public';roster();report('متصل الآن');restoreVoice()
-    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});lectureHost=m.lectureHost||null;onLounge({type:'lecture-stream',host:lectureHost});return
+    if(!spawned){spawned=true;onJoin(Number.isInteger(m.slot)?m.slot:0)}onBicycle({type:'bike-welcome',bikes:m.bikes});onPiano(true,m.piano??null,m.serverNow);applySeat(m.seat);if(m.football)onFootball(m.football);onLounge({type:'lounge-door',open:m.loungeDoor!==false});lectureHost=m.lectureHost||null;onLounge({type:'lecture-stream',host:lectureHost});return
    }
    if(!joined)return
    if(m.type==='football'){onFootball(m);return}
+   if(m.type==='bike-state'){if(m.bike){for(const [peerId,p] of peers){const role=bikeRole(m.bike,peerId);if(role)p.pos=bikeSeat(m.bike,role)}onBicycle(m)}return}
+   if(m.type==='bike-denied'){onBicycle(m);return}
    if(['screen','screen-resend','screen-denied','screen-fit'].includes(m.type)){if(m.type==='screen'&&String(m.room)==='G02')presentationOwner=m.state?.owner||null;onScreen(m);return}
    if(m.type==='lounge-chair'){const peer=peers.get(m.id);if(peer)peer.chair=m.chair||null;onLounge(m);return}
    if(['lounge-door','lounge-denied','lecture-stream','lecture-signal'].includes(m.type)){if(m.type==='lecture-stream')lectureHost=m.host||null;onLounge(m);return}
@@ -256,7 +259,7 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
  function frame(dt,world,zone,teams=null,sportView=null,hideNames=false){
   for(const [peerId,p] of peers){
    if(seat?.id===peerId||!p.pos||!(p.pos.zone===zone||sportView&&((zone===11&&p.pos.zone===-1)||(zone===-1&&p.pos.zone===11)))){const a=avatars.get(peerId);if(a)a.root.visible=false;continue}
-   const pos=p.pos.zone===11&&sportView?{...p.pos,x:p.pos.x+sportView.x,z:p.pos.z+sportView.z}:p.pos
+   const riding=bicyclePose(peerId),stadiumSeat=!riding&&stadiumSeatForPose(p.pos);const pos=riding|| (p.pos.zone===11&&sportView?{...p.pos,x:p.pos.x+sportView.x,z:p.pos.z+sportView.z}:p.pos)
    let a=avatars.get(peerId)
    if(!a){a=createAvatar(p.name,p.id,p.avatar);a.root.position.set(pos.x,pos.y,pos.z);avatars.set(peerId,a)}
    if(a.root.parent!==world)world.add(a.root)
@@ -266,16 +269,16 @@ export function createMultiplayer({show,close,notice,getState,onJoin,onPiano=()=
     const team=teams.get(peerId);a.teamDisc.visible=team==='blue'||team==='red';if(a.teamDisc.visible)a.teamDisc.material.color.set(team==='blue'?0x4ea7ff:0xff626a)
    }else if(a.teamDisc)a.teamDisc.visible=false
    const prev=a.root.position,dist=Math.hypot(prev.x-pos.x,prev.z-pos.z)
-   if(dist>5||Math.abs(prev.y-pos.y)>3)prev.set(pos.x,pos.y,pos.z)
+   if(riding||dist>5||Math.abs(prev.y-pos.y)>3)prev.set(pos.x,pos.y,pos.z)
    else prev.lerp(new T.Vector3(pos.x,pos.y,pos.z),1-Math.exp(-10*dt))
-   a.root.rotation.y=onlineAvatarYaw(p.pos.yaw)
+   a.root.rotation.y=onlineAvatarYaw(stadiumSeat?.yaw??pos.yaw);a.label.position.y=stadiumSeat?1.56:riding?1.62:1.99
    const g=p.gesture,progress=g?(performance.now()-g.start)/EMOTE_DURATION:1
    if(progress>=1&&g)delete p.gesture
-   a.student.update(dt,Math.min(3,dist*10),g&&progress<1?{kind:g.kind,progress}:null,p.pos.phone===true&&p.pos.zone!==11,!!p.chair,p.chair==='lecturer'&&(peerId===lectureHost||peerId===presentationOwner))
+   a.student.update(dt,Math.min(3,dist*10),!riding&&g&&progress<1?{kind:g.kind,progress}:null,!riding&&p.pos.phone===true&&p.pos.zone!==11,!!p.chair||!!riding||!!stadiumSeat,p.chair==='lecturer'&&(peerId===lectureHost||peerId===presentationOwner),riding)
   }
  }
  setStatus('idle')
- return {open,leave,frame,autoPublic,joinPublic:enterPublic,get selfId(){return id},get loungePeers(){return [...peers.values()].map(p=>({id:p.id,chair:p.chair||null}))},sendLounge(payload){return joined&&['lounge-chair','lounge-door','lecture-stream','lecture-signal'].includes(payload?.type)&&send(payload)},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request','screen-fit'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
+ return {open,leave,frame,autoPublic,joinPublic:enterPublic,get selfId(){return id},get peerPositions(){return [...peers.values()].map(p=>({id:p.id,pos:p.pos}))},get loungePeers(){return [...peers.values()].map(p=>({id:p.id,chair:p.chair||null}))},sendBicycle(payload){return joined&&['bike-mount','bike-move','bike-leave'].includes(payload?.type)&&send(payload)},sendLounge(payload){return joined&&['lounge-chair','lounge-door','lecture-stream','lecture-signal'].includes(payload?.type)&&send(payload)},sendScreen(payload){return joined&&['screen-share','screen-stop','screen-request','screen-fit'].includes(payload?.type)&&send(payload)},sendFootball(payload){return joined&&['football-watch','football-team','football-poll','football-restart'].includes(payload?.type)&&send(payload)},
   nearbyPeer(state=getState()){let best=null;for(const p of peers.values())if(!blocked.has(p.id)&&nearVirtual(state,p.pos)){const d=Math.hypot(state.x-p.pos.x,state.z-p.pos.z);if(!best||d<best.distance)best={id:p.id,name:p.name,distance:d}}return best},
   sendGesture(kind,target){return joined&&validEmote(kind)&&send({type:'gesture',kind,target})},requestSeat(occupy){return joined&&send({type:'seat',occupy})},get pianist(){return seat},get selfSeated(){return !!seat&&seat.id===id},playPiano(track){return joined&&send({type:'piano',track})},sendNote(note,on,velocity){return joined&&!!seat&&seat.id===id&&send({type:'piano-note',note,on,velocity})},resetAuto(){autoStarted=false},get connected(){return joined},destroy(){clearInterval(timer);leave()}}
 }

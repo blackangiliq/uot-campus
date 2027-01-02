@@ -20,6 +20,7 @@ globalThis.WebSocket=WS
 let source=readFileSync(new URL('../src/multiplayer.js',import.meta.url),'utf8')
 source=source.replace("import './multiplayer.css'","").replace("from 'three'", "from '"+import.meta.resolve('three')+"'").replace("from './multiplayerVoice.js'","from '"+new URL('../src/multiplayerVoice.js',import.meta.url).href+"'").replace("from './people.js'","from '"+new URL('../src/people.js',import.meta.url).href+"'")
 source=source.replace("from '../multiplayer/social-rules.mjs'","from '"+new URL('../multiplayer/social-rules.mjs',import.meta.url).href+"'")
+source=source.replace("from '../multiplayer/bicycle-rules.mjs'","from '"+new URL('../multiplayer/bicycle-rules.mjs',import.meta.url).href+"'")
 const {createMultiplayer}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 let phone=false;const piano=[];const client=createMultiplayer({show(){},close(){},notice(){},getState(){return {x:0,y:0,z:0,yaw:0,zone:-1,phone}},onJoin(){},onPiano(...args){piano.push(args)}})
 try{

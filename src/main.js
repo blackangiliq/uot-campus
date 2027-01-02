@@ -1,3 +1,4 @@
+import {createCampusBicycles} from './campusBicycles.js'
 import './style.css'
 import {createMultiplayer} from './multiplayer.js'
 import {createLivePiano} from './livePiano.js'
@@ -64,9 +65,10 @@ const spawnPoints=[
   [-.84,17.53,-1.41,-.18],
   [11.05,35.96,Math.PI,-.57],
   [21.45,-12.16,-.17,-.05],
-  [9.65,39.95,-2.04,-.12]
+  [9.65,39.95,-2.04,-.12],
+  [-9.123,57.25,0,-.12]
 ]
-const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17],['#rody',18]])
+const entryLinks=new Map([['#gate',4],['#cafe',5],['#maintenance',6],['#side-gate',7],['#cs',9],['#fountain',10],['#court',11],['#walkway',12],['#garden',13],['#yousef',14],['#murtadha',15],['#cats',16],['#alley',17],['#rody',18],['#bicycles',19]])
 const tasks=[
   {x:0,z:2.9,y:1.12,title:'ادخل كلية علوم الحاسوب'},
   {x:11.67,z:18,y:2.53,title:'اكتشف نافورة الحديقة'},
@@ -79,6 +81,7 @@ let expansion,fullMap=false,shadowAnchor=null,expansionGuide=null,openWorldJoini
 const returnToPlaza={x:-13,z:57.6}
 let campusLighting,lastLightAt=-1000,smartScreen,loungeStream
 let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=null
+let stadiumSeat=null,stadiumSeatReturn=null
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
 let pixelScale=1,verticalFov=65,horizontalGain=1.25,verticalGain=.95,headBob=true
 let frames=0,sampleStart=0,slow=0,fast=0,lockPending=false,edgeTurn=0
@@ -90,12 +93,12 @@ let fallbackTip=false,renderOnce=true,lockedAt=-1000,ignoreDriveUnlockUntil=0
 const approach=(a,b,s,dt)=>a+(b-a)*(1-Math.exp(-s*dt))
 const advance=(a,b,s)=>a+clamp(b-a,-s,s)
 let football,footballDoor,footballReturn=null,footballEntering=false
-let onlineDucks,onlineDuckMode=false
+let onlineDucks,onlineDuckMode=false,bicycles
 let club,pranks,floor=null,inside,materials,view,goal,heldPosition,touring=false,registration
 function indoor(){return floor!==null}
 function spawn(which){
   if(football?.active)exitFootball(false)
-  releasePianoSeat();releaseLoungeChair();club?.stop();pranks?.game.clear()
+  bicycles?.clearMount();releasePianoSeat();releaseLoungeChair();releaseStadiumSeat(false);club?.stop();pranks?.game.clear()
   floor=null
   const [x,z,yaw,pitch]=spawnPoints[which]
   const portrait=window.innerWidth/window.innerHeight<.65
@@ -106,7 +109,7 @@ function spawn(which){
 }
 function warp(f){
   if(football?.active)exitFootball(false)
-  releasePianoSeat();releaseLoungeChair();club.stop();pranks?.game.clear()
+  bicycles?.clearMount();releasePianoSeat();releaseLoungeChair();releaseStadiumSeat(false);club.stop();pranks?.game.clear()
   setupInside()
   floor=f
   Object.assign(player,{x:0,z:-1.53,yaw:0,pitch:0,jump:0,dy:0,sway:0,ground:f*rise})
@@ -196,6 +199,25 @@ function releaseLoungeChair(){
  if(multiplayer?.connected)multiplayer.sendLounge({type:'lounge-chair',chair:null})
  setLoungeChair(null)
 }
+function occupiedStadiumSeats(){
+ const stadium=expansion?.layout.stadium,occupied=new Set()
+ if(stadium&&multiplayer?.connected)for(const p of multiplayer.peerPositions||[]){const seat=stadium.seatAtPose(p.pos);if(seat)occupied.add(seat.id)}
+ return occupied
+}
+function sitStadium(seat){
+ if(!seat||stadiumSeat||indoor()||football?.active||occupiedStadiumSeats().has(seat.id))return
+ stadiumSeatReturn={...player};stadiumSeat=seat
+ Object.assign(player,{x:seat.x,z:seat.z,ground:seat.y,yaw:seat.yaw,pitch:-.04,jump:0,dy:0,sway:0})
+ clearKeys();eye(0,0);renderOnce=true;notice('جلست على المدرج · E للنهوض')
+}
+function releaseStadiumSeat(restore=true){
+ if(!stadiumSeat)return
+ const seat=stadiumSeat;stadiumSeat=null
+ if(restore){const p=seat.approach;const saved=stadiumSeatReturn
+  Object.assign(player,saved||{},expansion?.layout.walkable(p.x,p.z)?{x:p.x,z:p.z}:{}, {ground:0,jump:0,dy:0,sway:0});clearKeys();eye(0,0);renderOnce=true
+ }
+ stadiumSeatReturn=null
+}
 function requestLoungeChair(id){
  if(id&&id!==LECTURER)smartScreen?.primeLectureAudio()
  if(multiplayer?.connected){if(!multiplayer.sendLounge({type:'lounge-chair',chair:id}))notice('تعذّر حجز الكرسي')}
@@ -217,6 +239,9 @@ function receiveLounge(m){
 }
 function interaction(){
   if(!active||football?.active)return
+  if(stadiumSeat)return {kind:'stadium-stand',label:'انهض من المدرج'}
+  if(!indoor()){const bikeAction=bicycles?.interaction();if(bikeAction)return bikeAction}
+  if(!indoor()&&expansion?.layout.stadium){const seat=expansion.layout.stadium.nearestSeat(player,occupiedStadiumSeats(),expansion.layout.walkable);if(seat)return {kind:'stadium-seat',seat,label:'اجلس على المدرج'}}
   if(!indoor()&&footballDoor?.near(player))return {kind:'football',label:'⚽ افتح باب الملعب'}
   if(!indoor())return campusPrompt(player,registration)||studentNear(player)||club.nearby()
   if(loungeSeatId)return {kind:'lounge-stand',label:'انهض من الكرسي'}
@@ -249,7 +274,10 @@ function use(){
   if(dialog||pranks.game.ending)return
   const action=interaction()
   if(!action)return
+  if(action.kind?.startsWith('bike-'))return bicycles?.use(action)
   if(action.kind==='football')return enterFootball()
+  if(action.kind==='stadium-seat')return sitStadium(action.seat)
+  if(action.kind==='stadium-stand')return releaseStadiumSeat()
   if(action.kind==='lounge-door')return toggleLoungeDoor()
   if(action.kind==='lounge-chair')return requestLoungeChair(action.chair)
   if(action.kind==='lounge-stand')return requestLoungeChair(null)
@@ -369,6 +397,8 @@ function resolve(list){
 }
 function groundAt(p){
   const {x,z}=p
+  if(stadiumSeat)return stadiumSeat.y
+  if(bicycles?.riding)return bicycles.seatGround
   if(indoor())return surfaceHeight(p,floor)
   if(!oldWalkArea(x,z))return 0
   if(inCafe(p))return .038
@@ -379,12 +409,12 @@ function groundAt(p){
 }
 function eye(dt,move){
   const p=player,{x,z}=p,height=groundAt(p)
-  const crouch=key.has('KeyC')&&active
+  const crouch=key.has('KeyC')&&active&&!stadiumSeat&&!bicycles?.riding
   p.ground=approach(p.ground,height-(crouch?.51:0),13,dt)
   p.walk+=move*3.78
   p.sway=approach(p.sway,headBob&&move>.002&&p.jump===0?1:0,13,dt)
   const offset=Math.cos(p.walk)*.011*p.sway
-  camera.position.set(x+Math.cos(p.yaw)*offset,(pianoSeated||loungeSeatId?1.14:1.635)+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
+  camera.position.set(x+Math.cos(p.yaw)*offset,(pianoSeated||loungeSeatId||stadiumSeat||bicycles?.riding?1.14:1.635)+p.ground+p.jump+.016*p.sway*Math.sin(p.walk*2),z+Math.sin(p.yaw)*offset)
   camera.rotation.set(p.pitch,-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
 }
@@ -412,7 +442,12 @@ function respawn(){
 let nearRoad=false
 function walk(dt){
   const k=s=>Number(key.has(s)), p=player
-  if(pianoSeated||loungeSeatId){p.jump=p.dy=0;p.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*horizontalGain)*dt;p.pitch=clamp(p.pitch+(k('PageUp')-k('PageDown'))*dt*1.3,-1.46,1.46);eye(dt,0);return}
+  if(bicycles?.riding){
+   const steer=k('KeyD')-k('KeyA')+stickX+k('ArrowRight')-k('ArrowLeft')
+   const pedal=Math.max(k('KeyW'),k('ArrowUp'),-stickZ),brake=Math.max(k('KeyS'),k('ArrowDown'),k('Space'),stickZ)
+   if(bicycles.walk(dt,{steer,gas:pedal,brake,pitch:p.pitch}))return
+  }
+  if(pianoSeated||loungeSeatId||stadiumSeat){p.jump=p.dy=0;p.yaw+=((k('ArrowRight')-k('ArrowLeft'))*2.25+edgeTurn*horizontalGain)*dt;p.pitch=clamp(p.pitch+(k('PageUp')-k('PageDown'))*dt*1.3,-1.46,1.46);eye(dt,0);return}
   if(!active||pranks?.game.ending){eye(dt,0);return}
   const x=k('KeyD')-k('KeyA')+stickX
   const z=Math.max(k('KeyW'),k('ArrowUp'))-Math.max(k('KeyS'),k('ArrowDown'))-stickZ
@@ -441,6 +476,7 @@ function walk(dt){
       p.x=collision.x;p.z=collision.z
       if(!expansion.layout.withinCampus(p.x,p.z)&&expansion.layout.withinCampus(lastX,lastZ)){p.x=lastX;p.z=lastZ}
     }
+    if(bicycles?.walkCollision(p.x,p.z)){p.x=lastX;p.z=lastZ}
     p.x=clamp(p.x,west,east);p.z=clamp(p.z,north,south)
     const hazard=oldWalkArea(p.x,p.z)&&onLane(p)
     if(hazard&&!nearRoad)notice('انتبه للسيارات · الشارع باتجاهين')
@@ -610,7 +646,7 @@ function clearKeys(){
   safeRelease(game,aim);safeRelease($('stick'),stick);$('stick').firstElementChild.style.transform=''
 }
 function showPanel(id){
-  setLoungeWatch(false);smartScreen?.hideWorld()
+  bicycles?.stop();setLoungeWatch(false);smartScreen?.hideWorld()
   if(dialog==='smartScreen'&&id!=='smartScreen')smartScreen?.close()
   $('smartOpen').hidden=true;$('loungeShare').hidden=true
   if(football?.active&&!['menu','onlinePanel'].includes(id)){exitFootball(false)}
@@ -889,7 +925,7 @@ function inputs(){
     if(['Space','KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown','KeyC'].includes(c)){
       e.preventDefault();if(!active)play(true)
     }
-    if(c==='Space'&&!player.jump)player.dy=4.57
+    if(c==='Space'&&!player.jump&&!stadiumSeat&&!bicycles?.riding)player.dy=4.57
     key.add(c)
   })
   window.addEventListener('keyup',e=>key.delete(e.code))
@@ -901,7 +937,7 @@ function inputs(){
   stick.addEventListener('pointerdown',e=>{if(dialog||arcade?.active||stickFinger!==null)return;e.preventDefault();notePointer(e);stickFinger=e.pointerId;safeCapture(stick,e.pointerId);moveStick(e)},{passive:false})
   window.addEventListener('pointermove',moveStick,{passive:false,capture:true})
   for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endStick,true);stick.addEventListener('lostpointercapture',endStick)
-  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(!player.jump)player.dy=4.57}}
+  $('jump').onpointerdown=e=>{if(active&&!dialog&&!arcade?.active){e.preventDefault();if(!player.jump&&!stadiumSeat&&!bicycles?.riding)player.dy=4.57}}
   let runId=null;$('run').onpointerdown=e=>{if(!active||dialog||arcade?.active)return;e.preventDefault();runId=e.pointerId;key.add('ShiftLeft');safeCapture($('run'),e.pointerId)}
   const endRun=e=>{if(runId!==e.pointerId)return;runId=null;key.delete('ShiftLeft');safeRelease($('run'),e.pointerId)};for(const name of ['pointerup','pointercancel'])window.addEventListener(name,endRun,true);$('run').addEventListener('lostpointercapture',endRun)
   window.addEventListener('resize',resolution)
@@ -958,6 +994,7 @@ function tick(now){
   if(multiplayer?.connected&&pranks.game.held)pranks.game.equip(null)
   if(!dialog){pranks.game.update(dt,elapsed,world);onlineDucks?.update(elapsed,onlineDuckMode&&!!multiplayer?.connected&&!indoor())}
   football?.frame(dt,now,!!multiplayer?.connected)
+  bicycles?.frame(dt,now)
   multiplayer?.frame(dt,world,floor??-1,football?.teams,!indoor()?SPORT_VIEW:null,!!loungeWatching)
   renderer.render(world,camera)
   smartScreen?.frame(camera,game.clientWidth,game.clientHeight,!dialog&&indoor())
@@ -1091,10 +1128,19 @@ async function init(){
   });
   $('phoneOpen').onclick=()=>{if(ready&&!arcade?.active&&!dialog&&!pranks.game.ending)phone.open()};
   football=createFootballArena({world:scene,player,camera,send:payload=>multiplayer?.sendFootball(payload),notice,onExit:()=>exitFootball(),selfId:()=>multiplayer?.selfId,playSound:(...args)=>sound.sportEffect(...args),audible:()=>active&&!dialog&&!indoor()&&!muted,footstepMotion:(...args)=>sound.footstepMotion(...args)})
+  bicycles=createCampusBicycles({scene,player,blocked:(x,z,r)=>{
+   const [west,north,east,south]=expansion?.layout.bounds||campusBounds
+   if(x<west+r||x>east-r||z<north+r||z>south-r)return true
+   if(expansion&&!expansion.layout.withinCampus(x,z))return true
+   if(x>-3.2&&x<3.2&&z<4.7&&z>-8)return true
+   if(expansion&&!inOriginal(x,z,-3)&&expansion.layout.blocked(x,z,r))return true
+   return [...blocks,...movingDoor,...(traffic?.cars||[])].some(o=>Number.isFinite(o.x)&&Number.isFinite(o.z)&&Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))<r)
+  },network:()=>multiplayer,notice,clearKeys,eye,render:()=>{renderOnce=true}})
   multiplayer=createMultiplayer({
-    show:showPanel,close:closePanel,notice,onLounge:receiveLounge,onScreen:m=>smartScreen?.receive(m),onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
-    getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
-    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);const keepPosition=openWorldJoining||active&&!indoor()&&!oldWalkArea(player.x,player.z);openWorldJoining=false;if(!keepPosition){warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance}eye(0,0);if(!active)play(false,false);notice('أنت متصل بالعالم المفتوح · افتح أونلاين للشات')}
+    onBicycle:m=>bicycles?.receive(m),bicyclePose:id=>bicycles?.peerPose(id),
+    show:showPanel,close:closePanel,notice,stadiumSeatForPose:p=>expansion?.layout.stadium?.seatAtPose(p),onLounge:receiveLounge,onScreen:m=>smartScreen?.receive(m),onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
+    getState(){if(!ready||!active||arcade?.active||bicycles?.riding)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
+    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);const keepPosition=openWorldJoining||location.hash==='#bicycles'||active&&!indoor()&&!oldWalkArea(player.x,player.z);openWorldJoining=false;if(!keepPosition){warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance}eye(0,0);if(!active)play(false,false);notice('أنت متصل بالعالم المفتوح · افتح أونلاين للشات')}
   })
   firstPersonGestures=createFirstPersonGestures(camera)
   liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){

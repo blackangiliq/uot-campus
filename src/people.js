@@ -681,7 +681,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
  const style=onlineStyle(styleIndex,avatar),person=buildStudent(style,characterMaterial())
  const {mesh,hip,chest,head,limbs}=person
  mesh.castShadow=false
- let phase=0,phoneAmount=0,phoneProp=null,sitAmount=0,mouseAmount=0,mouseProp=null
+ let phase=0,phoneAmount=0,phoneProp=null,sitAmount=0,mouseAmount=0,mouseProp=null,rideAmount=0,cycle=0
  // Only a generic handset is shown: no personal screen pixels or content.
  function makePhone(){
   const prop=new THREE.Group();prop.name='OnlinePhone';prop.visible=false
@@ -694,7 +694,7 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
   return prop
  }
  const target=new THREE.Vector3(),dir=new THREE.Vector3(),bend=new THREE.Vector3(),elbow=new THREE.Vector3(),armDir=new THREE.Vector3(),qUpper=new THREE.Quaternion(),qArm=new THREE.Quaternion(),baseArm=new THREE.Vector3(),baseForearm=new THREE.Vector3()
- function update(dt,speed,gesture=null,usingPhone=false,sitting=false,usingMouse=false){
+ function update(dt,speed,gesture=null,usingPhone=false,sitting=false,usingMouse=false,riding=null){
   const working=usingMouse&&sitting&&!gesture&&!usingPhone
   mouseAmount+=(Number(working)-mouseAmount)*(1-Math.exp(-10*dt))
   if(working&&!mouseProp){
@@ -702,12 +702,13 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
    mouseProp.name='LecturerMouse';mouseProp.scale.set(.036,.016,.057);chest.add(mouseProp)
   }
   if(mouseProp)mouseProp.visible=mouseAmount>.12
+  rideAmount+=(Number(!!riding)-rideAmount)*(1-Math.exp(-12*dt));cycle+=dt*(riding?.speed||0)*2.3
   sitAmount+=(Number(sitting===true)-sitAmount)*(1-Math.exp(-12*dt));if(sitting)speed=0
   const moving=clamp(speed/1.5,0,1), pace=Math.min(2.3,Math.max(.8,speed))*3.1
   phase+=dt*pace
   const wave=sin(phase)
   hip.position.y=.927-.385*sitAmount+.022*Math.abs(wave)*moving
-  chest.rotation.y=.08*wave*moving
+  chest.rotation.y=.08*wave*moving;chest.rotation.x=.22*rideAmount
   phoneAmount+=(Number(usingPhone===true)-phoneAmount)*(1-Math.exp(-10*dt))
   if(usingPhone&&!phoneProp)phoneProp=makePhone()
   if(phoneProp)phoneProp.visible=phoneAmount>.18
@@ -716,6 +717,11 @@ export function createOnlineStudent(styleIndex,avatar='auto'){
    const swing=s*wave*moving
    thigh.rotation.x=.30*swing-1.52*sitAmount;calf.rotation.x=.33*Math.max(0,-swing)+1.52*sitAmount;foot.rotation.x=-.14*swing
    upper.rotation.set(-.31*swing,0,.04*s);arm.rotation.set(-.12-.15*Math.max(0,-swing),0,0)
+   if(rideAmount>.001){
+    const pedal=riding?.riding==='driver'?sin(cycle+(s===1?0:Math.PI))*.30:0
+    thigh.rotation.x+=(-.91+pedal-thigh.rotation.x)*rideAmount;calf.rotation.x+=(1.27-pedal*.6-calf.rotation.x)*rideAmount
+    upper.rotation.x+=(-1.04-upper.rotation.x)*rideAmount;arm.rotation.x+=(-.58-arm.rotation.x)*rideAmount
+   }
    if(gesture&&['wave','clap'].includes(gesture.kind)){
     const t=clamp(gesture.progress,0,1),b=ease(clamp(Math.min(t*6,(1-t)*6)))
     if(gesture.kind==='wave'&&s===1){
