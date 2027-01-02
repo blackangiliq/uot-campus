@@ -1,3 +1,4 @@
+import {BICYCLE_VERSION,freshBikes,bikeSeat,bikeRole,bikeNear,bikeDismount,validBikeMotion,validBikeExit} from './bicycle-rules.mjs'
 import {LOUNGE_ID,LECTURER,loungeChair,chairPosition,nearLoungeChair,nearLoungeDoor} from './lounge-rules.mjs'
 import {classroomKey,screenPayload,MAX_SCREEN_PACKET} from './screen-rules.mjs'
 import {nearVirtual,nearVirtualMusician,validEmote} from './social-rules.mjs'
@@ -29,7 +30,7 @@ export function validPosition(p){
 export default {
  async fetch(request,env){
   const url=new URL(request.url)
-  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain','x-uot-voice-relay':'1'}})
+  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain','x-uot-voice-relay':'1','x-uot-bicycles':'1'}})
   if(['/rooms','/rooms/create','/rooms/join'].includes(url.pathname)){
    const origin=request.headers.get('Origin')
    if(!allowedOrigin(origin,env))return new Response('Forbidden',{status:403})
@@ -68,6 +69,49 @@ export class CampusRoom {
  }
 
  sockets(){return this.ctx.getWebSockets()}
+ bikeState(){
+  if(!this.bikes){this.bikes=freshBikes();for(const sock of this.sockets()){for(const b of sock.deserializeAttachment()?.bikeSnapshot||[]){const i=this.bikes.findIndex(x=>x.id===b.id);if(i>=0&&b.rev>this.bikes[i].rev)this.bikes[i]=b}}}
+  return this.bikes
+ }
+ bikeMembership(id){return this.bikeState().find(b=>bikeRole(b,id))||null}
+ saveBike(ws,b,except=null){
+  const bikes=this.bikeState(),i=bikes.findIndex(v=>v.id===b.id);if(i<0)return
+  bikes[i]=b
+  // A snapshot on the publishing socket survives Durable Object hibernation;
+  // preserve the latest revision on a remaining peer when an owner leaves.
+  let keeper=ws===except?this.sockets().find(s=>s!==except&&s.deserializeAttachment()?.name):ws
+  if(keeper){const p=keeper.deserializeAttachment();p.bikeSnapshot=bikes;keeper.serializeAttachment(p)}
+  for(const sock of this.sockets()){if(sock===except)continue;const p=sock.deserializeAttachment(),role=bikeRole(b,p?.id);if(!role)continue;p.pos=bikeSeat(b,role);p.bike=b.id;p.moveAt=Date.now();sock.serializeAttachment(p)}
+  this.broadcast({type:'bike-state',bike:b},except)
+ }
+ leaveBike(ws,p,now,pos=null,disconnect=false){
+  const b=this.bikeMembership(p.id);if(!b)return false
+  const leaving=bikeRole(b,p.id),clean={...b,rev:b.rev+1,at:now,speed:0,steer:0}
+  if(leaving==='driver'){
+   // Passenger becomes driver only after the previous driver leaves; never
+   // allow arbitrary peers to take an occupied seat.
+   clean.driver=b.passenger;clean.passenger=null
+  }else{clean.passenger=null;clean.speed=b.speed;clean.steer=b.steer}
+  delete p.bike;p.pos=validBikeExit(b,pos)?pos:bikeDismount(b);p.moveAt=now;ws.serializeAttachment(p)
+  this.saveBike(ws,clean,disconnect?ws:null)
+  this.broadcast({type:'move',id:p.id,pos:p.pos},disconnect?ws:undefined);return true
+ }
+ bicycleMessage(ws,p,m,now){
+  if(m.type==='bike-leave'){const pos=validPosition(m.pos);this.leaveBike(ws,p,now,pos);return}
+  if(m.type==='bike-mount'){
+   const b=this.bikeState().find(v=>v.id===m.id)
+   if(p.bikeVersion!==BICYCLE_VERSION||!b||this.bikeMembership(p.id)||p.seated||p.loungeChair||p.footballWatch||!bikeNear(p.pos,b)||b.driver&&b.passenger||b.speed>=1.2){this.send(ws,{type:'bike-denied',message:'اقترب من بايسكل فارغ أو متوقف'});return}
+   const next={...b,rev:b.rev+1,at:now};if(next.driver)next.passenger=p.id;else next.driver=p.id
+   this.saveBike(ws,next);return
+  }
+  if(m.type==='bike-move'){
+   const b=this.bikeMembership(p.id)
+   if(!b||b.id!==m.id||b.driver!==p.id||now-b.at<140)return
+   const next=validBikeMotion(b,m,now);if(!next){this.send(ws,{type:'bike-state',bike:b});return}
+   this.saveBike(ws,next);return
+  }
+ }
+
  seatHolder(except){return this.peers(except).find(p=>p.seated===true)||null}
  pianoState(now){
   const states=[this.piano,...this.sockets().map(ws=>ws.deserializeAttachment()?.piano)].filter(Boolean)
@@ -151,7 +195,7 @@ export class CampusRoom {
   if(m.type==='lounge-chair'){
    if(m.chair===null){this.releaseChair(ws,p);return}
    const c=loungeChair(m.chair)
-   if(!c||p.seated||p.loungeChair||!nearLoungeChair(p.pos,c.id)||this.peers(ws).some(o=>o.loungeChair===c.id)){this.send(ws,{type:'lounge-denied',message:'اقترب من كرسي فارغ'});return}
+   if(!c||p.seated||p.bike||p.loungeChair||!nearLoungeChair(p.pos,c.id)||this.peers(ws).some(o=>o.loungeChair===c.id)){this.send(ws,{type:'lounge-denied',message:'اقترب من كرسي فارغ'});return}
    p.loungeChair=c.id;p.pos=chairPosition(c.id);p.moveAt=now;ws.serializeAttachment(p)
    this.broadcast({type:'lounge-chair',id:p.id,chair:c.id});this.broadcast({type:'move',id:p.id,pos:p.pos});return
   }
@@ -304,21 +348,22 @@ export class CampusRoom {
    if(m.type!=='join'||now-p.at>30000){ws.close(1008,'Join required');return}
    const name=text(m.name,24);if(!name){this.send(ws,{type:'error',message:'اختر اسماً صالحاً'});return}
    const occupied=new Set(this.peers(ws).map(v=>v.slot));p.slot=Array.from({length:MAX_PLAYERS},(_,i)=>i).find(i=>!occupied.has(i))??0
-   p.name=name;p.avatar=avatarChoice(m.avatar);p.piano=this.pianoState(now);p.football=this.sportState(now);ws.serializeAttachment(p)
-   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,football:{state:p.football,members:footballMembers(this.peers()),serverNow:now},serverNow:now,loungeDoor:this.loungeDoorState(),lectureHost:this.lectureHost()?.id||null,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null)})
+   p.name=name;p.avatar=avatarChoice(m.avatar);p.bikeVersion=m.bikeVersion===BICYCLE_VERSION?BICYCLE_VERSION:0;p.piano=this.pianoState(now);p.football=this.sportState(now);ws.serializeAttachment(p)
+   this.send(ws,{type:'welcome',id:p.id,slot:p.slot,peers:this.peers(ws).map(publicPeer),piano:p.piano,football:{state:p.football,members:footballMembers(this.peers()),serverNow:now},serverNow:now,loungeDoor:this.loungeDoorState(),lectureHost:this.lectureHost()?.id||null,seat:(this.seatHolder(ws)?publicPeer(this.seatHolder(ws)):null),...(p.bikeVersion===BICYCLE_VERSION?{bikes:this.bikeState()}: {})})
    this.broadcast({type:'peer',peer:publicPeer(p)},ws);return
   }
   if(now-p.rateAt>=1000){p.rateAt=now;p.rate=0}
   if(m.type==='signal'&&!p.voice)return
   if(m.type!=='signal'&&++p.rate>40){ws.serializeAttachment(p);return}
+  if(['bike-mount','bike-move','bike-leave'].includes(m.type)){ws.serializeAttachment(p);this.bicycleMessage(ws,p,m,now);return}
   if(['voice-relay-request','voice-relay-stop','voice-relay-frame'].includes(m.type)){this.relayMessage(ws,p,m,now);return}
   if(['lounge-door','lounge-chair','lecture-stream','lecture-signal'].includes(m.type)){this.loungeMessage(ws,p,m,now);return}
   if(['screen-share','screen-stop','screen-request','screen-fit'].includes(m.type)){this.screenMessage(ws,p,m,now);return}
-  if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){this.sportMessage(ws,p,m,now);return}
+  if(['football-watch','football-team','football-restart','football-poll'].includes(m.type)){if(p.bike)return;this.sportMessage(ws,p,m,now);return}
   if(m.type==='seat'){
    if(m.occupy===true&&p.seatAt&&now-p.seatAt<500)return
    const occupy=m.occupy===true,holder=this.seatHolder(ws)
-   if(occupy&&p.footballWatch)return
+   if(occupy&&(p.footballWatch||p.bike))return
    if(occupy&&holder){this.send(ws,{type:'error',message:'مقعد البيانو مشغول حالياً'});return}
    p.seated=occupy;p.seatAt=now;ws.serializeAttachment(p)
    this.broadcast({type:'seat',holder:occupy?publicPeer(p):holder?publicPeer(holder):null});return
@@ -349,6 +394,7 @@ export class CampusRoom {
    this.setPiano({track,startAt:track?now+1500:0,duration:track?PIANO_TRACKS[track]:0,updatedAt:now},now);return
   }
   if(m.type==='move'){
+   if(this.bikeMembership(p.id))return
    if(p.moveAt&&now-p.moveAt<150){ws.serializeAttachment(p);return}
    const pos=validPosition(m.pos);if(!pos)return
    if(p.loungeChair){const chair=chairPosition(p.loungeChair);if(!chair||pos.zone!==chair.zone||Math.hypot(pos.x-chair.x,pos.z-chair.z)>.8)this.releaseChair(ws,p)}
@@ -395,6 +441,6 @@ export class CampusRoom {
   if(m.type==='ping')this.send(ws,{type:'pong'})
   ws.serializeAttachment(p)
  }
- webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.clearRelay(ws,p);this.releaseChair(ws,p);if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
+ webSocketClose(ws){const p=ws.deserializeAttachment();if(p?.name){this.leaveBike(ws,p,Date.now(),null,true);const keeper=this.sockets().find(s=>s!==ws&&s.deserializeAttachment()?.name);if(keeper){const state=keeper.deserializeAttachment();state.bikeSnapshot=this.bikeState();keeper.serializeAttachment(state)}this.clearRelay(ws,p);this.releaseChair(ws,p);if(p.screen){const key=p.screen.room;delete p.screen;ws.serializeAttachment(p);this.screenBroadcast(key,null)}this.broadcast({type:'leave',id:p.id},ws);if(p.seated)this.broadcast({type:'seat',holder:null},ws);if(p.footballWatch){const now=Date.now();let state=reconcileFootball(this.sportState(now),footballMembers(this.peers(ws)),now);if(!this.peers(ws).some(x=>x.footballWatch))state={...freshFootball(now),rev:state.rev+1};this.sportPublish(state,now,ws)}}try{ws.close()}catch{}}
  webSocketError(ws){this.webSocketClose(ws)}
 }

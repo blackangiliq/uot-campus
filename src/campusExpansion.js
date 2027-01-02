@@ -9,6 +9,7 @@ import {facadeProfiles} from './campusFacadeProfiles.js'
 import {chooseReferenceFront,drawReferenceFacade} from './campusReferenceFacades.js'
 import {addVlogLandscape} from './campusVlogDetails.js'
 import {addClockGate} from './campusClockGate.js'
+import {drawCampusStadium} from './campusStadium.js'
 import {addCampusMonument} from './campusMonument.js'
 
 export const campusExpansionLayout=createExpansionLayout(data)
@@ -23,10 +24,11 @@ export function addCampusExpansion(scene,m,{compact=false,mobile=false}={}){
  for(const green of layout.greens){
   // The deferred main-field area remains a plain mapped green parcel, not a
   // stadium build or a new gameplay feature.
-  for(const p of outsideOriginal(green.rings[0]))surfacePolygon(p,.009,m.grass,green.status==='deferred'?0xc3c6a0:0xc5d2a3)
+  for(const p of outsideOriginal(green.rings[0]))surfacePolygon(p,.009,m.grass,green.id==='OSM-940393111'?0xc9bd83:green.status==='deferred'?0xc3c6a0:0xc5d2a3)
  }
  function road(a,b,width,material,tint,y){const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.1)return;const nx=-dz/len*width/2,nz=dx/len*width/2;const p=[[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]];for(const q of outsideOriginal(p)){const [l,n,r,t]=boundsOf(q);surfacePolygon(q,y,material,tint,chunk((l+r)/2,(n+t)/2).g)}}
  for(const r of layout.roads){const pedestrian=['footway','path','pedestrian','steps'].includes(r.kind);for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];road(a,b,r.width+.45,m.cement,0xe6d9bf,.012);road(a,b,r.width,pedestrian?m.grey:m.cement,pedestrian?0xdcd9cf:0x99978f,.019)}}
+ drawCampusStadium(layout.stadium,chunk,m)
  // A continuous visible virtual fence marks the public map perimeter. Match
  // the existing local visual language; the old fences and doors are untouched.
  let fenceSegments=0;
@@ -140,6 +142,6 @@ export function addCampusExpansion(scene,m,{compact=false,mobile=false}={}){
    }
   }
  }
- const stats={buildings:layout.buildings.length,roads:layout.roads.length,trees,windows:detailCount,signs:signCount,referenceFacades:facadeCount,fenceSegments,hedges,...landscape,chunks:chunks.size}
+ const stats={buildings:layout.buildings.length,roads:layout.roads.length,trees,windows:detailCount,signs:signCount,referenceFacades:facadeCount,fenceSegments,hedges,stadiumFence:layout.stadium?.fence.length||0,stadiumSeats:layout.stadium?.seats.length||0,...landscape,chunks:chunks.size}
  root.userData.stats=stats;return {root,layout,update,stats}
 }

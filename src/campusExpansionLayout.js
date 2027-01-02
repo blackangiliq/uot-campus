@@ -1,3 +1,4 @@
+import {createCampusStadium,STADIUM_FIELD} from './campusStadium.js'
 import {supplementMap} from './campusMapSupplement.js'
 import {facadeProfiles} from './campusFacadeProfiles.js'
 // Register OSM planning coordinates into the existing scene without moving CS.
@@ -66,6 +67,8 @@ export function createExpansionLayout(data){
  }
  const registerCircle=(x,z,r)=>register({a:[x,z],b:[x,z],r})
  const registerSegment=(a,b,r)=>register({a,b,r})
+ const stadium=createCampusStadium(greens.find(g=>g.id===STADIUM_FIELD))
+ if(stadium){for(const f of stadium.fence)registerSegment(f.a,f.b,.085);for(const stand of stadium.stands)for(const row of stand.rows)registerSegment(row.a,row.b,.29);for(const g of stadium.goals){for(const x of [g.x-2.05,g.x+2.05]){registerCircle(x,g.z,.075);registerSegment([x,g.z],[x,g.z+1.45*g.back],.04)}registerSegment([g.x-2.05,g.z+1.45*g.back],[g.x+2.05,g.z+1.45*g.back],.04)}}
  function blocked(x,z,r=.33){const wallRadius=r+.20
  if((r<=3?bins.get(Math.floor(x/cell)+':'+Math.floor(z/cell))||[]:props).some(o=>distanceToEdge([x,z],o.a,o.b)<r+o.r)||moving.some(o=>distanceToEdge([x,z],o.a,o.b)<r+o.r))return true
  return buildings.some(b=>{const [l,n,e,t]=b.bounds;if(x<l-wallRadius||x>e+wallRadius||z<n-wallRadius||z>t+wallRadius)return false;const p=[x,z];if(contains(p,b.rings[0])&&!b.rings.slice(1).some(h=>contains(p,h)))return true;return b.rings.some(ring=>ring.some((a,i)=>distanceToEdge(p,a,ring[(i+1)%ring.length])<wallRadius))})}
@@ -74,8 +77,9 @@ export function createExpansionLayout(data){
  const destinations=buildings.filter(b=>b.named).map(b=>({...b,spawn:safePoint(b)})).filter(b=>b.spawn)
  for(const g of gates){const [x,z]=g.center;const p=g.id==='GATE-SINAA'?{x:x-4,z}:g.id==='GATE-CLOCK'?{x:x+5,z}:{x,z:z+5};if(walkable(p.x,p.z))destinations.push({...g,spawn:p})}
  for(const g of landmarks){const [x,z]=g.center;for(const d of [7,9,12]){const p={x:x+d,z};if(walkable(p.x,p.z)){destinations.push({...g,spawn:p});break}}}
- function label(x,z){let near=null;for(const b of destinations){const d=Math.hypot(x-b.center[0],z-b.center[1]);if(d<45&&(!near||d<near.d))near={d,name:b.name}}return near?.name||'ممرات الحرم الجامعي'}
- return {point,boundary,bounds,buildings,skipped,supplementCount:additions.length,roads,greens,gates,landmarks,fence,withinCampus,blocked,walkable,destinations,label,registerCircle,registerSegment,moving}
+ if(stadium&&walkable(stadium.spawn.x,stadium.spawn.z))destinations.push(stadium)
+ function label(x,z){if(stadium&&x>stadium.bounds[0]-4.3&&x<stadium.bounds[2]+4.3&&z>stadium.bounds[1]-4.3&&z<stadium.bounds[3]+4.3)return stadium.name;let near=null;for(const b of destinations){const d=Math.hypot(x-b.center[0],z-b.center[1]);if(d<45&&(!near||d<near.d))near={d,name:b.name}}return near?.name||'ممرات الحرم الجامعي'}
+ return {point,boundary,bounds,buildings,skipped,supplementCount:additions.length,roads,greens,gates,landmarks,fence,stadium,withinCampus,blocked,walkable,destinations,label,registerCircle,registerSegment,moving}
 }
 // Cut ground and paths along the existing scene, not through its scenery.
 function clip(poly,axis,value,keep){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=keep(a[axis],value),ib=keep(b[axis],value);if(ia)out.push(a);if(ia!==ib){const t=(value-a[axis])/(b[axis]-a[axis]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out}
