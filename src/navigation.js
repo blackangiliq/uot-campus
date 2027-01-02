@@ -1,3 +1,5 @@
+import {paintExpansionLayer,paintExpansionLabels} from './campusExpansionMap.js'
+import {legacyNeighborBlocks,plazaLink} from './campusExpansionLayout.js'
 import {gate,sideGate,fenceSections,technician,inCafe,yousef,murtadha,cafe} from './layout.js'
 const byId=id=>document.getElementById(id)
 const compass=byId('compass').getContext('2d'),mini=byId('radar').getContext('2d'),big=byId('bigMap').getContext('2d')
@@ -44,14 +46,18 @@ export function place({x,z}){
   if(x< -4.6&&z<7.4)return 'تحت الجسر'
   return 'ساحة الكلية'
 }
-export function map(player,target,large=false,route=[],radar=null){
+export function map(player,target,large=false,route=[],radar=null,expansion=null,full=false){
   const g=large?big:mini, w=g.canvas.width,h=g.canvas.height
-  const scale=large?7.95:10.8
+  full=!!(large&&full&&expansion);
+  const bounds=full?expansion.bounds:null,scale=full?Math.min((w-38)/(bounds[2]-bounds[0]),(h-38)/(bounds[3]-bounds[1])):large?7.95:10.8;
+  const centerX=full?(bounds[0]+bounds[2])/2:large?16:player.x,centerZ=full?(bounds[1]+bounds[3])/2:large?24:player.z
   g.save();g.clearRect(0,0,w,h)
   g.fillStyle='#303b40';g.fillRect(0,0,w,h)
   g.translate(w/2,h/2)
   if(!large)g.rotate(-player.yaw)
-  g.scale(scale,scale);g.translate(large?-16:-player.x,large?-24:-player.z)
+  else if(full)g.rotate(Math.PI)
+  g.scale(scale,scale);g.translate(-centerX,-centerZ)
+  if(expansion)paintExpansionLayer(g,expansion,scale,large,full,centerX,centerZ)
   const rect=(x,z,a,b,c)=>{g.fillStyle=c;g.fillRect(x,z,a,b)}
   const circle=(x,z,r,c)=>{g.beginPath();g.arc(x,z,r,0,tau);g.fillStyle=c;g.fill()}
   rect(-29,-24,53,99,'#535957')
@@ -67,6 +73,10 @@ export function map(player,target,large=false,route=[],radar=null){
   rect(18.82,36.74,4.79,10.42,'#637b53')
   rect(3.71,47.28,12.96,5.44,'#607848')
   rect(-14,53.34,38,8.54,'#94948b')
+  if(expansion){
+    g.beginPath();g.moveTo(...plazaLink.points[0]);for(const p of plazaLink.points.slice(1))g.lineTo(...p);g.strokeStyle='#c7b481';g.lineJoin='round';g.lineCap='round';g.lineWidth=plazaLink.width+.35;g.stroke();g.strokeStyle='#b5afa1';g.lineWidth=plazaLink.width;g.stroke()
+    for(const [x,z,w,d] of legacyNeighborBlocks)rect(x-w/2,z-d/2,w,d,'#777f81')
+  }
   rect(-2.45,gate.z-2.36,26.45,4.71,'#b5afa1')
   for(const start of [27.1,40.01])for(let i=0;i<11;i++)rect(start+i*.97,gate.z-1.72,.48,3.44,'#dadbd3')
   rect(4,32,14,14,'#455e49')
@@ -118,20 +128,23 @@ export function map(player,target,large=false,route=[],radar=null){
   for(const [s,c] of [[yousef,'#ffbc76'],[murtadha,'#86dbff']]){
     circle(s.x,s.z,.68,'#172328');circle(s.x,s.z,.43,c)
   }
-  if(large){
+  if(large&&!full){
     g.textAlign='center';g.fillStyle='#fff';g.font='700 2.18px Vazirmatn,Arial'
     for(let [text,x,z] of [['كلية علوم الحاسوب',-4,-11],['الحديقة',14.69,15],['الجناح الغربي',-12.7,20],['المدخل',0,.04],['الشارع الرئيسي',32.5,15],['الباب الجانبي',21.66,29.85],['الكافتريا',15.73,-18.71],['يوسف',6.53,42.07],['مرتضى',-2.92,15.56],['حديقة الطلبة',11,39.74],['الصيانة',2.53,29.34],['البوابة الرئيسية',17.4,56.29],['الملعب',6,67.28]]){
       g.save();g.translate(x,z);if(x>30)g.rotate(-Math.PI/2)
       g.shadowColor='#10151a';g.shadowBlur=4;g.fillText(text,0,0);g.restore()
     }
   }
+  if(full)paintExpansionLabels(g,expansion,scale,true)
   g.restore()
   g.save();g.translate(w/2,h/2)
   if(!large)g.rotate(-player.yaw)
-  if(large)g.translate((player.x-16)*scale,(player.z-24)*scale)
+  else if(full)g.rotate(Math.PI)
+  if(large)g.translate((player.x-centerX)*scale,(player.z-centerZ)*scale)
+  if(full)g.scale(.58,.58)
   if(target){
     const dx=target.x-player.x,dz=target.z-player.z
-    const a=Math.atan2(dz,dx),d=Math.min(large?999:187,Math.hypot(dx,dz)*scale)
+    const a=Math.atan2(dz,dx),d=Math.min(large?999:187,Math.hypot(dx,dz)*scale/(full?.58:1))
     g.save();g.translate(Math.cos(a)*d,Math.sin(a)*d);g.rotate(Math.PI/4)
     g.fillStyle='#272521';g.fillRect(-15,-15,30,30);g.fillStyle=gold;g.fillRect(-12,-12,24,24)
     g.fillStyle='#76501d';g.fillRect(-5,-5,10,10)
@@ -144,7 +157,9 @@ export function map(player,target,large=false,route=[],radar=null){
   g.beginPath();g.moveTo(0,-25);g.lineTo(18,19);g.lineTo(0,12);g.lineTo(-18,19);g.closePath()
   g.lineJoin='round';g.strokeStyle='#142631';g.lineWidth=6;g.stroke();g.fillStyle='#fff';g.fill()
   g.restore()
+  if(full){g.textAlign='right';g.font='12px Arial';g.fillStyle='#e6e5dc';g.fillText('© OpenStreetMap contributors',w-9,h-8)}
   if(!large){
+    if(expansion){g.font='12px Arial';g.textAlign='right';g.fillStyle='#d6e2de';g.fillText('© OSM',w-10,h-9)}
     const x=220-193*Math.sin(player.yaw),y=220-193*Math.cos(player.yaw)
     circle(x,y,21,'#1c2429df')
     g.textAlign='center';g.fillStyle='white';g.font='700 28px "Barlow Condensed",Arial';g.fillText('N',x,y+10)

@@ -14,7 +14,7 @@ import {college} from './college.js'
 import {site} from './site.js'
 import {buildStreet} from './street.js'
 import {heading,place,map} from './navigation.js'
-import {createCampusGuide} from './route.js'
+import {createCampusGuide,createGuide} from './route.js'
 import {createAmbience} from './ambience.js'
 import {gate,sideGate,campusBounds,playerRadius,inCafe,onLane,rody} from './layout.js'
 import {createClub} from './club.js'
@@ -35,10 +35,15 @@ import './locationMarker.css'
 import {markerOrbitCamera} from './markerDrone.js'
 import {createInspectionFlight} from './markerFlight.js'
 import {createLookDrag,pauseAfterUnlock,safeCapture,safeRelease} from './walkInput.js'
+import {addCampusExpansion} from './campusExpansion.js'
+import {oldWalkArea,inOriginal,sweepSlide} from './campusExpansionLayout.js'
+import {openGraphicsContext,compatibilityURL,recoveryMessage} from './renderCompatibility.js'
 
 const $=id=>document.getElementById(id)
 const game=$('game'),clamp=T.MathUtils.clamp,sound=createAmbience()
-const mobile=matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches
+const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches
+const compatibility=new URLSearchParams(location.search).get('compat')==='1'
+let startupStage='context',graphicsUnavailable=false,graphicsStopped=false,frameId=0
 const player={x:0,z:0,yaw:0,pitch:0,dy:0,jump:0,ground:0,walk:0,sway:0}
 const spawnPoints=[
   [0,11.24,0,.058],
@@ -70,6 +75,8 @@ const tasks=[
 let task=0,active=false,dialog=null,ready=false,elapsed=0,noticeTimer
 let seatedReturn=null,pianoSeated=false,liveInstrument,firstPersonGestures,lastEmote=-10000
 let renderer,scene,camera,building,traffic,animateSite,sun,guide,arcade,phone,locationMarker,markerFlight,multiplayer
+let expansion,fullMap=false,shadowAnchor=null,expansionGuide=null,openWorldJoining=false
+const returnToPlaza={x:-13,z:57.6}
 let campusLighting,lastLightAt=-1000,smartScreen,loungeStream
 let loungeSeatId=null,loungeReturn=null,loungeDoorOpen=true,loungeWatching=null
 let doorOpen=0,doorWasOpen=false,muted=false,quality='auto'
@@ -149,7 +156,7 @@ function checkTask(){
 function moveBetweenZones(lastX){
   const {x,z}=player
   if(!indoor()){
-    if(z>=.8||Math.abs(x)>2.67)return
+    if(z>=.8||z< -8.3||Math.abs(x)>2.67)return
     setupInside();floor=0
     if(!touring)notice('بهو الكلية · الطابق الأرضي')
   }else if(floor===0&&z>1.5&&Math.abs(x)<2.65){
@@ -276,21 +283,32 @@ function openDesk(kind){
   registration.open(kind)
 }
 function routeTo(target){
+  if(!indoor()&&!oldWalkArea(player.x,player.z)){
+    if(!expansion||!target)return []
+    if(!expansionGuide){
+      const exterior=expansion.layout.buildings.map(b=>{const [x,z,e,t]=b.bounds;return {x:(x+e)/2,z:(z+t)/2,w:e-x+.4,d:t-z+.4}})
+      expansionGuide=createGuide([...blocks,...exterior],expansion.layout.bounds,1.5)
+    }
+    const a=expansionGuide(player,returnToPlaza)
+    if(!a.length)return []
+    const b=guide(returnToPlaza,target)
+    return a.concat(b.slice(1))
+  }
   return (indoor()?inside.floor(floor).guide:guide)(player,target)
 }
 function drawMap(large,path){
   if(indoor())indoorMap(player,floor,goal,large,path,visited)
-  else map(player,goal,large,path,club.dots)
+  else map(player,goal,large,path,club.dots,expansion?.layout,large&&fullMap)
 }
 function locationLabel(){
-  if(!indoor())return place(player)
+  if(!indoor())return !oldWalkArea(player.x,player.z)&&expansion?expansion.layout.label(player.x,player.z):place(player)
   const r=roomAt(player,floor)
   if(r)return r.office?r.name:r.name+' · '+r.id
   return 'الطابق '+labels[floor]
 }
 function resolution(){
   let width=window.innerWidth,height=window.innerHeight
-  const cap=quality==='high'?3320000:quality==='normal'?1330000:quality==='low'?680000:mobile?1250000:2460000
+  const cap=compatibility?480000:quality==='high'?3320000:quality==='normal'?1330000:quality==='low'?680000:mobile?900000:2460000
   const ratio=Math.min(devicePixelRatio,Math.sqrt(cap/(width*height)),quality==='high'?2:1.5)*pixelScale
   renderer.setPixelRatio(ratio)
   renderer.setSize(width,height,false)
@@ -301,7 +319,7 @@ function resolution(){
 }
 function setQuality(){
   pixelScale=1;slow=fast=frames=sampleStart=0
-  const size=quality==='high'||(quality==='auto'&&!mobile)?4096:quality==='low'?1024:2048
+  const size=compatibility?512:quality==='high'||(quality==='auto'&&!mobile)?4096:quality==='low'||mobile&&quality==='auto'?1024:2048
   if(sun.shadow.mapSize.width!==size){
     sun.shadow.mapSize.setScalar(Math.min(size,renderer.capabilities.maxTextureSize))
     sun.shadow.map?.dispose()
@@ -352,6 +370,7 @@ function resolve(list){
 function groundAt(p){
   const {x,z}=p
   if(indoor())return surfaceHeight(p,floor)
+  if(!oldWalkArea(x,z))return 0
   if(inCafe(p))return .038
   if(x>27&&x<51)return x>38.15&&x<39.85?.03:-.12
   if(Math.abs(x)<3&&z<4.32)return .09
@@ -416,9 +435,14 @@ function walk(dt){
     resolve(blocks);resolve(movingDoor);
     if(traffic.impact(p))return roadAccident()
     resolve(traffic.cars)
-    const [west,north,east,south]=campusBounds
+    const [west,north,east,south]=expansion?.layout.bounds||campusBounds
+    if(expansion&&(!inOriginal(lastX,lastZ,-3)||!inOriginal(p.x,p.z,-3))){
+      const collision=sweepSlide({x:lastX,z:lastZ},p,expansion.layout.blocked,playerRadius)
+      p.x=collision.x;p.z=collision.z
+      if(!expansion.layout.withinCampus(p.x,p.z)&&expansion.layout.withinCampus(lastX,lastZ)){p.x=lastX;p.z=lastZ}
+    }
     p.x=clamp(p.x,west,east);p.z=clamp(p.z,north,south)
-    const hazard=onLane(p)
+    const hazard=oldWalkArea(p.x,p.z)&&onLane(p)
     if(hazard&&!nearRoad)notice('انتبه للسيارات · الشارع باتجاهين')
     nearRoad=hazard
   }
@@ -594,6 +618,7 @@ function showPanel(id){
   dialog=id;$(id).hidden=false;sound.mute(true);sampleStart=frames=0
   releaseWalkLock()
   if(id==='mapScreen'){
+    fullMap=!!expansion&&!indoor();$('campusMapToggle').hidden=indoor()||!expansion;$('campusDestinations').hidden=!fullMap; $('campusMapToggle').textContent=fullMap?'خريطة علوم الحاسوب':'خريطة الجامعة الكاملة';
     drawMap(true,routeTo(goal))
     $('progress').textContent='الحضور  '+visited.size+' من '+lessons.length+'   ·   '+$('goal').textContent
     for(const el of $('floors').children)el.classList.toggle('here',floor===Number(el.dataset.floor))
@@ -664,12 +689,27 @@ function readOptions(){
   read()
 }
 function openLocationMarker(){if(!ready||dialog||arcade?.active||pranks.game.ending)return;if(!active)play(false);locationMarker?.open()}
+function spawnCampus(destination){
+ if(!destination?.spawn)return;
+ spawn(0);floor=null;let {x,z}=destination.spawn;
+ if(expansion.layout.blocked(x,z,playerRadius)){
+  const original={x,z};let found=false;
+  for(let r=.5;r<10&&!found;r+=.5)for(let i=0;i<16;i++){const ax=original.x+Math.cos(i*Math.PI/8)*r,az=original.z+Math.sin(i*Math.PI/8)*r;if(expansion.layout.walkable(ax,az)){x=ax;z=az;found=true;break}}
+  if(!found){notice('الوجهة مغلقة حالياً');return}
+ }
+ Object.assign(player,{x,z,yaw:Math.atan2((destination.front?.x??destination.center[0])-x,z-(destination.front?.z??destination.center[1])),pitch:0,jump:0,dy:0,ground:0});eye(0,0);objective();renderOnce=true;
+}
 function inputs(){
   applyShortcutBadges(document)
   $('socialWave').onclick=()=>socialGesture('wave');$('socialClap').onclick=()=>socialGesture('clap')
   if(mobile)$('showWallet').textContent='محفظة الطالب'
   $('play').onclick=e=>{notePointer(e);play(!touchMode)}
   $('offlineLaunch').onclick=e=>{notePointer(e);multiplayer?.leave();play(!touchMode,false)}
+  $('fullCampusLaunch').hidden=!expansion;
+  $('fullCampusLaunch').onclick=e=>{if(!expansion)return;notePointer(e);openWorldJoining=true;spawn(0);play(!touchMode,false);multiplayer?.joinPublic();notice('جاري الاتصال بالعالم المفتوح…')}
+  $('campusMapToggle').onclick=()=>{fullMap=!fullMap;$('campusDestinations').hidden=!fullMap;$('campusMapToggle').textContent=fullMap?'خريطة علوم الحاسوب':'خريطة الجامعة الكاملة';drawMap(true,routeTo(goal))}
+  for(const d of expansion?.layout.destinations||[]){const option=document.createElement('option');option.value=d.id;option.textContent=d.name;$('campusDestinationSelect').append(option)}
+  $('campusDestinationGo').onclick=()=>{const d=expansion?.layout.destinations.find(d=>d.id===$('campusDestinationSelect').value);if(d){spawnCampus(d);play()}}
   $('use').onclick=use
   $('smartOpen').onclick=openSmartScreen
   $('loungeWatch').onclick=()=>setLoungeWatch('seat')
@@ -869,7 +909,8 @@ function inputs(){
 let previous=0
 function tick(now){
   const dt=clamp((now-previous)/1000,.001,.085);previous=now
-  requestAnimationFrame(tick)
+  if(graphicsStopped)return
+  frameId=requestAnimationFrame(tick)
   // Update light and the clock even when movement is paused. No extra animation network traffic.
   if(campusLighting&&now-lastLightAt>250){lastLightAt=now;campusLighting.update()}
   if(arcade?.active){arcade.frame(dt);return}
@@ -901,6 +942,13 @@ function tick(now){
       club.update(elapsed,dt,active,muted)
       animateSite(elapsed,dt,player)
       traffic.prepare(camera)
+      expansion?.update(player,campusTime().night)
+      // Preserve the original static courtyard shadow setup; outside, move the
+      // same sun and shadow frustum to the current chunk.
+      const outside=!inOriginal(player.x,player.z)
+      if(outside&&(!shadowAnchor||Math.hypot(player.x-shadowAnchor.x,player.z-shadowAnchor.z)>12)){
+        shadowAnchor={x:player.x,z:player.z};sun.target.position.set(player.x,0,player.z);sun.position.set(player.x+32,54,player.z+35);renderer.shadowMap.needsUpdate=true
+      }else if(!outside&&shadowAnchor){shadowAnchor=null;sun.target.position.set(10,0,11);sun.position.set(42,54,46);renderer.shadowMap.needsUpdate=true}
     }
     hud()
   }
@@ -915,9 +963,29 @@ function tick(now){
   smartScreen?.frame(camera,game.clientWidth,game.clientHeight,!dialog&&indoor())
   renderOnce=false
 }
+function recovery(stage,error,noContext=false){
+  if(graphicsStopped)return
+  graphicsStopped=true;cancelAnimationFrame(frameId)
+  console.error('UOT graphics:',stage,error)
+  const panel=$('loading');panel.hidden=false;panel.classList.add('graphics-recovery')
+  // Never claim an unrelated startup exception means WebGL2 is unsupported.
+  panel.innerHTML='<section><h1>تعذّر فتح اللعبة</h1><p id="graphicsMessage"></p><p id="graphicsCode" dir="ltr"></p><button id="graphicsRetry" class="primary">إعادة المحاولة بوضع التوافق</button><button id="graphicsNormal">تشغيل الوضع العادي</button><a href="./campus-full/?mode=2d">فتح خريطة خفيفة (بدون اللعبة الكاملة)</a><p>على الموبايل، افتح الرابط من تطبيق Chrome نفسه وليس متصفح تطبيق آخر.</p></section>'
+  $('graphicsMessage').textContent=recoveryMessage(stage,noContext)
+  $('graphicsCode').textContent='UOT-'+stage+(error?.name?'-'+error.name:'')
+  $('graphicsRetry').onclick=()=>location.replace(compatibilityURL(location.href,true))
+  $('graphicsNormal').onclick=()=>location.replace(compatibilityURL(location.href,false))
+}
+game.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  if(!compatibility&&!graphicsStopped){graphicsStopped=true;cancelAnimationFrame(frameId);location.replace(compatibilityURL(location.href,true))}
+  else recovery('context-lost',null)
+})
 async function init(){
-  renderer=new T.WebGLRenderer({canvas:game,antialias:true,powerPreference:'high-performance'})
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+  const graphics=openGraphicsContext(game,mobile,compatibility)
+  if(!graphics){graphicsUnavailable=true;throw new Error('WebGL2 unavailable')}
+  renderer=new T.WebGLRenderer({canvas:game,context:graphics.context,...graphics.attributes})
+  startupStage='scene'
+  renderer.shadowMap.enabled=!compatibility;renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   scene=new T.Scene()
   scene.fog=new T.FogExp2(0xecdac1,.009)
@@ -935,19 +1003,33 @@ async function init(){
   const nightFill=new T.DirectionalLight(0xffe3bb,0)
   nightFill.position.set(-5,7,12);scene.add(nightFill)
   readOptions()
+  if(compatibility)quality='low'
   setQuality()
+  startupStage='materials'
   const textures=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
   const m=makeMaterials();materials=m
+  startupStage='college'
   building=college(scene,solid,m)
+  startupStage='lighting'
   campusLighting=createCampusLighting({sky,sun,ambient,nightFill,fog:scene.fog,building,materials:m,clock:$('campusTime'),onTime:t=>{inside?.setNight(t.night);phone?.setTime(t.label)}});campusLighting.update()
+  startupStage='club'
   club=createClub({scene,blocks,solid,sound,player,notice,show:showPanel,close:()=>closePanel(),refresh:objective,multiplayer:()=>multiplayer,canHear:()=>!indoor(),openInstrument:openLiveInstrument})
+  startupStage='courtyard'
   animateSite=site(scene,solid,m)
+  startupStage='football-door'
   footballDoor=createFootballDoor(scene)
+  startupStage='courtyard-lighting'
   bakeCourtyard(scene,blocks)
+  startupStage='street'
   traffic=buildStreet(scene,solid)
+  startupStage='expansion'
+  try{expansion=addCampusExpansion(scene,m,{compact:compatibility, mobile:mobile||compatibility});expansion.update(player,campusTime().night)}catch(error){scene.getObjectByName('Campus expansion · OSM')?.removeFromParent();expansion=null;console.warn('Campus expansion unavailable; original campus retained.',error)}
   club.load()
   guide=createCampusGuide(blocks,tasks[0],tasks[2])
-  await Promise.all([textures,document.fonts.ready])
+  startupStage='resources'
+  await Promise.all([textures,document.fonts?.ready])
+  startupStage='game-interface'
+  if(graphicsStopped)return
   registration=createRegistration({
     onChange:objective,
     onClose:()=>{dialog=null;if(active)play()}
@@ -1012,7 +1094,7 @@ async function init(){
   multiplayer=createMultiplayer({
     show:showPanel,close:closePanel,notice,onLounge:receiveLounge,onScreen:m=>smartScreen?.receive(m),onFootball:m=>football.receive(m),onPiano:(enabled,state,serverNow)=>club.setShared(enabled,state,serverNow),onSeat:setPianoSeat,onPianoNote:(note,on,velocity)=>club.hearNote(note,on,velocity),onGesture:(kind,name,toMe)=>{if(kind==='clap')sound.clap();else if(toMe)notice(name+' يحيّيك 👋')},
     getState(){if(!ready||!active||arcade?.active)return null;return {x:player.x,y:player.ground+player.jump,z:player.z,yaw:player.yaw,zone:football?.active?FOOTBALL.zone:floor??-1,phone:dialog==='phone'&&phone?.active===true}},
-    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance;eye(0,0);if(!active)play(false,false);notice('أنت متصل بالحرم الافتراضي · افتح أونلاين للشات')}
+    onJoin(slot){onlineDuckMode=false;onlineDucks.reset();pranks.game.clear();pranks.game.equip(null);const keepPosition=openWorldJoining||active&&!indoor()&&!oldWalkArea(player.x,player.z);openWorldJoining=false;if(!keepPosition){warp(0);const angle=slot*2.399963;const distance=slot?Math.min(.72,.16*Math.sqrt(slot)):0;player.x+=Math.cos(angle)*distance;player.z+=Math.sin(angle)*distance}eye(0,0);if(!active)play(false,false);notice('أنت متصل بالعالم المفتوح · افتح أونلاين للشات')}
   })
   firstPersonGestures=createFirstPersonGestures(camera)
   liveInstrument=createLivePiano({root:$('livePianoPanel'),isActive:()=>pianoSeated,close:()=>closePanel(),send(note,on,velocity){
@@ -1025,7 +1107,8 @@ async function init(){
   club.update(0,0,false,muted)
   animateSite(0,0,player)
   // Capture static campus reflections once, before fitting the entrance glass.
-  if(quality!=='low'){
+  startupStage='reflections'
+  if(!compatibility&&(!mobile||quality==='high')&&quality!=='low'){
     const environment=new T.WebGLCubeRenderTarget(quality==='high'||(quality==='auto'&&!mobile)?512:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
     const eye=new T.CubeCamera(.4,150,environment)
     eye.position.set(0,1.49,3.3)
@@ -1041,7 +1124,8 @@ async function init(){
   // One render for the courtyard behind the inside door, reused across frames.
   const outlook=new T.PerspectiveCamera(67,2,.08,160)
   outlook.rotation.y=Math.PI;outlook.position.set(0,1.45,3.32)
-  const exterior=new T.WebGLRenderTarget(mobile?768:1280,mobile?384:640)
+  startupStage='courtyard-render'
+  const exterior=new T.WebGLRenderTarget(compatibility?384:mobile?512:1280,compatibility?192:mobile?256:640)
   renderer.setRenderTarget(exterior);renderer.render(scene,outlook);renderer.setRenderTarget(null)
   view=new T.MeshBasicMaterial({map:exterior.texture,color:0xfff7ed})
   objective()
@@ -1054,12 +1138,18 @@ async function init(){
     if(!active)$('startText').textContent='ابدأ في الساحة العامة'
   })
   const warmLobby=()=>{if(!active)setupInside()}
-  if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2300})
-  else setTimeout(warmLobby,750)
+  // Avoid preparing the interior and full exterior simultaneously on phones.
+  if(!mobile&&!compatibility){if(window.requestIdleCallback)requestIdleCallback(warmLobby,{timeout:2300});else setTimeout(warmLobby,750)}
+  startupStage='first-frame'
+  if(graphicsStopped)return
   tick(performance.now())
+  if(graphics.context.isContextLost())throw new Error('First frame context lost')
   $('loading').hidden=true
 }
 init().catch(e=>{
-  console.error(e)
-  $('loading').innerHTML='<p>تعذّر تشغيل المشهد ثلاثي الأبعاد. تأكد من تفعيل WebGL 2 في المتصفح.</p>'
+  if(graphicsStopped)return
+  if(!compatibility&&!graphicsUnavailable&&(mobile||renderer?.getContext().isContextLost())){
+    console.error('UOT startup retry:',startupStage,e);location.replace(compatibilityURL(location.href,true));return
+  }
+  recovery(startupStage,e,graphicsUnavailable)
 })

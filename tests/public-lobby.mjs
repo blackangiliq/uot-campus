@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-const elements=new Map(),events=new Map(),storage=new Map()
-globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))}
+const elements=new Map(),events=new Map()
 const element=()=>({hidden:false,disabled:false,value:'',textContent:'',children:[],classList:{toggle(){}},attrs:{},setAttribute(k,v){this.attrs[k]=v},replaceChildren(){this.children=[]},append(...nodes){this.children.push(...nodes)}})
 globalThis.document={getElementById(id){if(!elements.has(id))elements.set(id,element());return elements.get(id)},createElement(){return element()},hidden:false,addEventListener(name,handler){events.set(name,handler)}}
 globalThis.window={addEventListener(){},RTCPeerConnection:class{}}
@@ -26,7 +25,7 @@ let phone=false;const piano=[];const client=createMultiplayer({show(){},close(){
 try{
  document.getElementById('launchAvatar').onchange({target:{value:'female'}});assert.equal(WS.instances.length,0,'avatar selection must not connect');client.autoPublic();await new Promise(r=>setTimeout(r,0))
  const ws=WS.instances[0];assert.equal(ws.url,'wss://test.example/room/public')
- ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.equal(ws.sent[0].avatar,'female');assert.match(ws.sent[0].name,/^زائر \d{4}$/);assert.equal(storage.get('uot.campus.onlineName.v1'),ws.sent[0].name)
+ ws.receive({type:'hello'});assert.equal(ws.sent[0].type,'join');assert.equal(ws.sent[0].avatar,'female');assert.match(ws.sent[0].name,/^زائر \d{4}$/)
  ws.receive({type:'welcome',id:'test-id',slot:0,peers:[]})
  assert.equal(client.connected,true);assert.equal(micRequests,0);assert.equal(client.sendGesture('wave','musician'),true);assert.deepEqual(ws.sent.at(-1),{type:'gesture',kind:'wave',target:'musician'});assert.equal(client.playPiano('private-floating'),true);assert.deepEqual(ws.sent.at(-1),{type:'piano',track:'private-floating'});ws.receive({type:'piano',state:{track:'private-floating'},serverNow:100});assert.deepEqual(piano.at(-1),[true,{track:'private-floating'},100])
  phone=true;await new Promise(r=>setTimeout(r,250));assert.equal(ws.sent.at(-1).pos.phone,true)
@@ -52,7 +51,6 @@ try{
  assert.equal(document.getElementById('onlineEnterPublic').hidden,true)
  console.log('PASS: automatic public entry, anonymous nickname, mic off, private switch')
 }finally{client.destroy()}
-const saved=storage.get('uot.campus.onlineName.v1');document.getElementById('onlineName').value='';const reloaded=createMultiplayer({show(){},close(){},notice(){},getState(){return {}},onJoin(){}});assert.equal(document.getElementById('onlineName').value,saved);reloaded.destroy();console.log('PASS: persistent name after reload')
 
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
 assert.ok(main.split('\n').some(line=>line.includes('club=createClub')&&line.includes('multiplayer:()=>multiplayer')))

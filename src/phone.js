@@ -7,8 +7,9 @@ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const $=id=>document.getElementById(id)
 export function createPhone({capture,onClose,onMap,onOpen,look,clock}){
  const root=$('phone');root.innerHTML=`<div class="phone-shell"><div class="phone-notch"></div><div class="phone-status"><span id="phoneTime">00:00</span><span>◉　▮▮▮　100%</span></div><div class="phone-nav"><button data-phone="back" aria-label="رجوع">‹</button><strong id="phoneTitle">الهاتف</strong><button data-phone="close" aria-label="إغلاق الهاتف" data-shortcut="Esc" title="إغلاق الهاتف (Esc أو N)">×</button></div><main id="phoneContent"></main><div class="phone-bottom"><button data-phone="home" aria-label="الشاشة الرئيسية"><i></i></button></div><div id="phoneToast" role="status" hidden></div></div>`
- const content=$('phoneContent'),title=$('phoneTitle'),db=fileStore(),state=loadPhoneState(localStorage);let screen='home',chat='saved',photoId='',docId='',page=1,entries=[],urls=[],selectedPhoto='',calcValue='0',calcA=null,calcOp='',timer,revision=0,drag=null;
- function keep(){savePhoneState(localStorage,state)}
+ let storage=null,idb=null;try{storage=globalThis.localStorage}catch{}try{idb=globalThis.indexedDB}catch{}
+ const content=$('phoneContent'),title=$('phoneTitle'),db=fileStore(idb),state=loadPhoneState(storage);let screen='home',chat='saved',photoId='',docId='',page=1,entries=[],urls=[],selectedPhoto='',calcValue='0',calcA=null,calcOp='',timer,revision=0,drag=null;
+ function keep(){savePhoneState(storage,state)}
  function toast(s){$('phoneToast').textContent=s;$('phoneToast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('phoneToast').hidden=true,2300)}
  function clearUrls(){for(const u of urls)URL.revokeObjectURL(u);urls=[]}
  function urlFor(e){const u=URL.createObjectURL(e.blob);urls.push(u);return u}

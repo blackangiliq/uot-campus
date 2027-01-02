@@ -13,3 +13,6 @@ dist/
 UOT-Campus.html
 preview/
 test-results/
+
+
+node_modules

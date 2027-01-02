@@ -313,7 +313,7 @@ function leafMaterial(map) {
   return mat
 }
 
-export function createBotany(scene) {
+export function createBotany(scene,shared=null) {
   let seed = 37041
   const rand = (a, b) => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -516,25 +516,33 @@ export function createBotany(scene) {
   }
 
   function finish() {
-    const bark = map => new THREE.MeshLambertMaterial({ map, vertexColors: true })
-    const atlas=foliageMap(rand), core=hedgeMap(atlas,rand), leaves=leafMaterial(atlas)
-    branches.submit(scene, 'Tree branches', bark(barkMap(rand, false)))
-    trunks.submit(scene, 'Date palm trunks', bark(barkMap(rand, true)))
-    shrubs.submit(scene, 'Hedges', bark(core))
-    canopies.submit(scene, 'Tree canopies', leaves)
-    shoots.submit(scene, 'Young shoots', leaves)
-    fans.submit(scene, 'Date palm fronds', leafMaterial(frondMap(rand)))
-    const map = paint(128, 128, g => {
-      const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-      gradient.addColorStop(0, 'rgba(20,15,3,.72)')
-      gradient.addColorStop(.56, 'rgba(22,19,5,.35)')
-      gradient.addColorStop(1, 'rgba(23,18,5,0)')
-      g.fillStyle = gradient
-      g.fillRect(0, 0, 128, 128)
-    })
-    contact.submit(scene, 'Plant contact shadows', new THREE.MeshBasicMaterial({
-      map, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
-    }), false)
+    // New large-campus chunks share identical foliage textures but keep their
+    // independently cullable meshes. With no shared object the original
+    // department creates precisely the materials it used before.
+    let materials=shared?.materials
+    if(!materials){
+      const bark = map => new THREE.MeshLambertMaterial({ map, vertexColors: true })
+      const atlas=foliageMap(rand), core=hedgeMap(atlas,rand), leaves=leafMaterial(atlas)
+      const branchesMat=bark(barkMap(rand,false)),trunksMat=bark(barkMap(rand,true)),shrubsMat=bark(core),fansMat=leafMaterial(frondMap(rand))
+      const map = paint(128, 128, g => {
+        const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+        gradient.addColorStop(0, 'rgba(20,15,3,.72)')
+        gradient.addColorStop(.56, 'rgba(22,19,5,.35)')
+        gradient.addColorStop(1, 'rgba(23,18,5,0)')
+        g.fillStyle = gradient
+        g.fillRect(0, 0, 128, 128)
+      })
+      const contactMat=new THREE.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
+      materials={branchesMat,trunksMat,shrubsMat,leaves,fansMat,contactMat}
+      if(shared)shared.materials=materials
+    }
+    branches.submit(scene,'Tree branches',materials.branchesMat)
+    trunks.submit(scene,'Date palm trunks',materials.trunksMat)
+    shrubs.submit(scene,'Hedges',materials.shrubsMat)
+    canopies.submit(scene,'Tree canopies',materials.leaves)
+    shoots.submit(scene,'Young shoots',materials.leaves)
+    fans.submit(scene,'Date palm fronds',materials.fansMat)
+    contact.submit(scene,'Plant contact shadows',materials.contactMat,false)
   }
 
   return { palm, tree, hedge, finish }

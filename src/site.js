@@ -12,9 +12,10 @@ import {createVisitors,styles} from './visitors.js'
 import {approachRoad} from './approachRoad.js'
 import {fountain} from './fountain.js'
 import {applyPassageTints} from './passageAppearance.js'
+import {legacyNeighborBlocks,plazaLink} from './campusExpansionLayout.js'
 
 export function site(scene,solid,m){
-  const b=kit(scene,m), {box,face,flat,beam,cyl,shadow}=b
+  const b=kit(scene,m), {box,face,flat,beam,cyl,shadow,origin}=b
   const plants=createBotany(scene)
   const metal=0x889883, buff=0xe8e2d3, r=seeded(1197)
   const hedge=(x,z,w,d,h)=>{
@@ -26,7 +27,7 @@ export function site(scene,solid,m){
   const palm=(x,z,h)=>{
     plants.palm(x,z,h);solid(x,z,.65,.65)
   }
-  flat(-38,0,124,280,m.cement,-.032,0xd8d3cb)
+  flat(-1.4,32.25,50.8,113.5,m.cement,-.032,0xd8d3cb)
   flat(9.625,37.75,28.75,63.5,m.pink,0)
   flat(9.625,3.7,28.75,7.4,m.grey,.003)
   flat(-1,4.63,19,5.89,m.grey,.012)
@@ -190,19 +191,27 @@ export function site(scene,solid,m){
     for(let j of [-.72,.72])box(x+j,.244,z,.072,.49,.42,0x474440)
     shadow(x,z,3.46,1.52);solid(x,z,1.91,.49)
   }
-  // Neighbouring blocks provide a skyline beyond the playable perimeter.
-  for(let [x,z,w,d] of [[-29,14,9,71],[-31,61,13,43],[0,-34,36,19],[3,94,40,16],[6,-69,29,28]]){
-    let h=10+r()*10
+  // Retain existing decorative silhouettes except for a new walk-through
+  // between two non-CS blocks at the western end of the public plaza.
+  const skylineHeights=[10+r()*10,10+r()*10,10+r()*10,10+r()*10,10+r()*10]
+  for(const [i,[x,z,w,d]] of legacyNeighborBlocks.entries()){
+    const h=skylineHeights[i<2?i:i-1]
     box(x,h/2,z,w,h,d,0xd1b294,m.cream);solid(x,z,w,d)
-    for(let i=0;i<h/3-1;i++)for(let j=0;j<w-1;j+=3){
-      for(let s of [-1,1])box(x-w/2+1.42+j,1.9+i*3,z+d*.5*s,1.581,1.68,.14,0x575d60)
-    }
-    if(x< -22&&z>50){
-      for(let u=0;u<12;u++)for(let a=0;a<4;a++)
-        box(x+w/2,2.01+a*3.2,z-19+u*3.39,.14,1.8,1.68,0x6a6861)
-    }
+    for(let f=0;f<h/3-1;f++)for(let j=0;j<w-1;j+=3)
+      for(let s of [-1,1])box(x-w/2+1.42+j,1.9+f*3,z+d*.5*s,1.581,1.68,.14,0x575d60)
+    if(x< -22&&z>37)for(let zz=z-d/2+1.8;zz<z+d/2-.9;zz+=3.39)for(let a=0;a<Math.floor(h/3.2);a++)
+      box(x+w/2,2.01+a*3.2,zz,.14,1.8,1.68,0x6a6861)
     box(x,h,z,w+.632,.428,d+.61,0xdacbb1)
   }
+  // The existing plaza paving ends at x=-14. Match its textured pavement
+  // and connect directly to the mapped internal campus walkway.
+  const link=plazaLink
+  for(let i=1;i<link.points.length;i++){const a=link.points[i-1],c=link.points[i],dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz);origin((a[0]+c[0])/2,(a[1]+c[1])/2,-Math.atan2(dz,dx));flat(0,0,len+link.width,link.width,m.grey,.024,0xded7c8);origin()}
+  const waySign=mapped(surface(512,128,(g,w,h)=>{g.fillStyle='#164342';g.fillRect(0,0,w,h);g.fillStyle='#fffcef';g.font='bold 42px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('باقي الحرم الجامعي ←',w/2,h/2,w-20)}))
+  for(const zz of [link.z-3.6,link.z+3.6]){cyl(-20,1.42,zz,.055,2.84,0x5b6b6a,m.metal);solid(-20,zz,.16,.16)}
+  box(-20,2.8,link.z,.16,.58,3.7,0x164342,m.metal)
+  face(-19.9,2.8,link.z,3.65,.55,waySign,0xffffff,Math.PI/2)
+  face(-20.1,2.8,link.z,3.65,.55,waySign,0xffffff,-Math.PI/2)
   const flagTex=surface(512,288,(g,w,h)=>{
     g.fillStyle='#ce152d';g.fillRect(0,0,w,h/3)
     g.fillStyle='#fff';g.fillRect(0,h/3,w,h/3)
