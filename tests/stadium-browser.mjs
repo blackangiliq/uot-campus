@@ -35,13 +35,15 @@ try{
  await page.waitForFunction(()=>document.querySelector('#onlineOpen').classList.contains('online-active'),{},{timeout:120000})
  await page.locator('#mapButton').click({timeout:120000});await page.locator('#campusDestinationSelect').selectOption('STADIUM-MAIN',{timeout:120000});await page.locator('#campusDestinationGo').click({timeout:120000})
  assert(await page.evaluate(()=>Math.hypot(stadiumTest().player.x-stadiumTest().expansion.layout.stadium.spawn.x,stadiumTest().player.z-stadiumTest().expansion.layout.stadium.spawn.z)<.1))
+ await page.waitForFunction(()=>document.querySelector('#use').textContent.includes('افتح باب الملعب'),{},{timeout:120000});await page.locator('#use').click({timeout:120000});await page.waitForFunction(()=>{const s=stadiumTest().expansion.layout.stadium;return s.gates[0].progress>.95},{},{timeout:120000})
  // Capture actual rendered geometry at the user's marker, then choose a real
  // legal standing position beside a stand. The debug handle is test-only.
  await page.evaluate(()=>{const w=stadiumTest();Object.assign(w.player,{x:-35.673,z:105.714,yaw:3.582,pitch:-.067,ground:0});w.eye(0,0)})
  await page.screenshot({path:'/tmp/uot-stadium-marker.png',timeout:120000})
- const selected=await page.evaluate(()=>{const w=stadiumTest(),s=w.expansion.layout.stadium.seats.find(s=>s.top>.8&&w.expansion.layout.walkable(s.approach.x,s.approach.z));Object.assign(w.player,{x:s.approach.x,z:s.approach.z,yaw:s.yaw,pitch:0,ground:0});w.eye(0,0);return {id:s.id,x:s.x,z:s.z,y:s.y}})
- await page.waitForFunction(()=>!document.querySelector('#use').hidden&&document.querySelector('#use').textContent.includes('اجلس على المدرج'),{},{timeout:120000})
+ const selected=await page.evaluate(()=>{const w=stadiumTest(),s=w.expansion.layout.stadium.seats.find(s=>s.tier===3&&w.expansion.layout.walkable(s.approach.x,s.approach.z));Object.assign(w.player,{x:s.approach.x,z:s.approach.z,yaw:s.yaw,pitch:0,ground:0});w.eye(0,0);return {id:s.id,x:s.x,z:s.z,y:s.y}})
+ await page.waitForFunction(()=>!document.querySelector('#use').hidden&&document.querySelector('#use').textContent.includes('اختر طبقة المدرج'),{},{timeout:120000})
  await page.locator('#use').click({timeout:120000})
+ await page.locator('#stadiumTierPanel').waitFor({state:'visible',timeout:120000});for(let i=1;i<=3;i++)assert(await page.locator('#stadiumTier'+i).isEnabled());await page.locator('#stadiumTier3').click({timeout:120000})
  await page.waitForFunction(()=>!!stadiumTest().stadiumSeat,{},{timeout:120000})
  const seated=await page.evaluate(()=>{const w=stadiumTest();return {id:w.stadiumSeat.id,camY:w.camera.position.y,x:w.player.x,z:w.player.z,ground:w.player.ground}})
  assert.equal(seated.id,selected.id);assert(Math.abs(seated.camY-(selected.y+1.14))<.05)
@@ -50,5 +52,5 @@ try{
  await page.waitForFunction(()=>document.querySelector('#use').textContent.includes('انهض من المدرج'),{},{timeout:120000})
  await page.locator('#use').click({timeout:120000})
  assert(await page.evaluate(()=>!stadiumTest().stadiumSeat&&stadiumTest().expansion.layout.walkable(stadiumTest().player.x,stadiumTest().player.z)))
- assert.deepEqual(errors,[]);console.log('PASS mobile browser: map destination, visible stadium, second-tier seating, online position, safe stand')
+ assert.deepEqual(errors,[]);console.log('PASS mobile browser: map destination, visible stadium, all three tier choices, third-tier seating, online position, safe stand')
 }finally{await browser?.close();server.close()}

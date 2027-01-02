@@ -30,7 +30,7 @@ export function validPosition(p){
 export default {
  async fetch(request,env){
   const url=new URL(request.url)
-  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain','x-uot-voice-relay':'1','x-uot-bicycles':'1'}})
+  if(url.pathname==='/health')return new Response('ok',{headers:{'content-type':'text/plain','x-uot-voice-relay':'1','x-uot-bicycles':'1','x-uot-bike-motion':'2'}})
   if(['/rooms','/rooms/create','/rooms/join'].includes(url.pathname)){
    const origin=request.headers.get('Origin')
    if(!allowedOrigin(origin,env))return new Response('Forbidden',{status:403})
@@ -86,12 +86,12 @@ export class CampusRoom {
  }
  leaveBike(ws,p,now,pos=null,disconnect=false){
   const b=this.bikeMembership(p.id);if(!b)return false
-  const leaving=bikeRole(b,p.id),clean={...b,rev:b.rev+1,at:now,speed:0,steer:0}
+  const leaving=bikeRole(b,p.id),clean={...b,rev:b.rev+1,at:now,speed:0,steer:0,height:0,seq:0}
   if(leaving==='driver'){
    // Passenger becomes driver only after the previous driver leaves; never
    // allow arbitrary peers to take an occupied seat.
    clean.driver=b.passenger;clean.passenger=null
-  }else{clean.passenger=null;clean.speed=b.speed;clean.steer=b.steer}
+  }else{clean.passenger=null;clean.speed=b.speed;clean.steer=b.steer;clean.height=b.height||0;clean.seq=b.seq||0;clean.at=b.at}
   delete p.bike;p.pos=validBikeExit(b,pos)?pos:bikeDismount(b);p.moveAt=now;ws.serializeAttachment(p)
   this.saveBike(ws,clean,disconnect?ws:null)
   this.broadcast({type:'move',id:p.id,pos:p.pos},disconnect?ws:undefined);return true
@@ -100,14 +100,14 @@ export class CampusRoom {
   if(m.type==='bike-leave'){const pos=validPosition(m.pos);this.leaveBike(ws,p,now,pos);return}
   if(m.type==='bike-mount'){
    const b=this.bikeState().find(v=>v.id===m.id)
-   if(p.bikeVersion!==BICYCLE_VERSION||!b||this.bikeMembership(p.id)||p.seated||p.loungeChair||p.footballWatch||!bikeNear(p.pos,b)||b.driver&&b.passenger||b.speed>=1.2){this.send(ws,{type:'bike-denied',message:'اقترب من بايسكل فارغ أو متوقف'});return}
-   const next={...b,rev:b.rev+1,at:now};if(next.driver)next.passenger=p.id;else next.driver=p.id
+   if(p.bikeVersion!==BICYCLE_VERSION||!b||this.bikeMembership(p.id)||p.seated||p.loungeChair||p.footballWatch||!bikeNear(p.pos,b)||b.driver&&b.passenger||Math.abs(b.speed)>=1.2||(b.height||0)>.03){this.send(ws,{type:'bike-denied',message:'اقترب من بايسكل فارغ أو متوقف'});return}
+   const next={...b,rev:b.rev+1};if(next.driver)next.passenger=p.id;else Object.assign(next,{driver:p.id,at:now,seq:0})
    this.saveBike(ws,next);return
   }
   if(m.type==='bike-move'){
    const b=this.bikeMembership(p.id)
    if(!b||b.id!==m.id||b.driver!==p.id||now-b.at<140)return
-   const next=validBikeMotion(b,m,now);if(!next){this.send(ws,{type:'bike-state',bike:b});return}
+   const next=validBikeMotion(b,m,now);if(!next){this.send(ws,{type:'bike-state',bike:b,rejectedSeq:m.seq??null});return}
    this.saveBike(ws,next);return
   }
  }

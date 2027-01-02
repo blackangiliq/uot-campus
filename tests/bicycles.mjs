@@ -43,3 +43,38 @@ assert.equal(scene.children.length,3);assert.equal(client.interaction().kind,'bi
 for(let i=0;i<60;i++)client.walk(1/60,{gas:1,steer:0,brake:0,pitch:0})
 assert(player.z<origin);client.use(client.interaction());assert(!client.riding)
 console.log('PASS local: actual bike models, mount, pedal, collision, dismount')
+
+// Repeated high-latency accepted echoes must NEVER reset driver's prediction.
+let wire=[];const remotePlayer={x:pos.x,z:pos.z,ground:0,yaw:0,pitch:0}
+const remoteClient=createCampusBicycles({scene:new T.Scene(),player:remotePlayer,blocked:()=>false,network:()=>({selfId:'d',connected:true,sendBicycle(m){wire.push(m);return true}}),notice(){},clearKeys(){},eye(){},render(){}})
+const roster=freshBikes();remoteClient.receive({type:'bike-welcome',bikes:roster})
+remoteClient.use(remoteClient.interaction());const mounted={...roster[0],driver:'d',rev:1}
+remoteClient.receive({type:'bike-state',bike:mounted})
+for(let i=0;i<150;i++)remoteClient.walk(1/60,{gas:1,boost:1,steer:0})
+remoteClient.frame(1/60,500);const predicted=remoteClient.states[0].z
+assert(mounted.z-predicted>5)
+remoteClient.receive({type:'bike-state',bike:{...mounted,rev:2,seq:wire.at(-1).seq,z:mounted.z-1}})
+assert.equal(remoteClient.states[0].z,predicted,'delayed accepted ACK jerked backward')
+remoteClient.frame(1/60,750);const moving=remoteClient.states[0];const ack={...mounted,z:mounted.z-1,rev:2,seq:1}
+remoteClient.receive({type:'bike-state',bike:ack,rejectedSeq:99});assert.equal(remoteClient.states[0].z,ack.z,'explicit rejected move was not reconciled')
+let q=freshBikes()[0];const clear=()=>false
+for(let i=0;i<180;i++)stepBicycle(q,{gas:1,boost:1},1/60,clear)
+assert(q.speed>9); const forwardZ=q.z
+for(let i=0;i<150;i++)stepBicycle(q,{reverse:1},1/60,clear)
+assert(q.speed< -2&&q.z>forwardZ-8)
+const jumpStart=q.height;stepBicycle(q,{reverse:1,jump:true},1/60,clear)
+for(let i=0;i<18;i++)stepBicycle(q,{reverse:1,jump:true},1/60,clear)
+assert(q.height>jumpStart+.35);assert(bikeSeat(q,'passenger').y>.8)
+for(let i=0;i<100;i++)stepBicycle(q,{reverse:1,jump:true},1/60,clear)
+assert.equal(q.height,0,'held jump repeatedly launched the bike')
+const wall=(x,z,r)=>z-r<49;let jam=freshBikes()[0];jam.z=50.16
+for(let i=0;i<90;i++)stepBicycle(jam,{gas:1},1/60,wall)
+const jammedZ=jam.z
+for(let i=0;i<75;i++)stepBicycle(jam,{reverse:1},1/60,wall)
+assert(jam.z>jammedZ+1.2,'bike could not reverse away from wall')
+const test={...freshBikes()[0],driver:'d',passenger:'p',at:1000}
+const motion=validBikeMotion(test,{x:test.x,z:test.z+.35,yaw:0,speed:-2.8,steer:0,height:.4,seq:1},1250)
+assert(motion);assert.equal(motion.speed,-2.8);assert(Math.abs(bikeSeat(motion,'passenger').y-.84)<1e-6)
+assert.equal(validBikeMotion(motion,{...motion,seq:1},1500),null)
+assert.equal(validBikeMotion(motion,{...motion,height:1.5,seq:2},1500),null)
+console.log('PASS smooth delayed ACK, explicit rollback, reverse from collision, boost, single jump, passenger height and bounded server sequence')

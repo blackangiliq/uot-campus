@@ -1,26 +1,44 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import { BICYCLE_SPAWNS,BICYCLE_MAX_SPEED,freshBikes,bikeSeat,bikeRole,bikeDismount,bikeNear,validBikeExit } from '../multiplayer/bicycle-rules.mjs'
+import { BICYCLE_SPAWNS,BICYCLE_MAX_SPEED,BICYCLE_REVERSE_SPEED,freshBikes,bikeSeat,bikeRole,bikeDismount,bikeNear,validBikeExit } from '../multiplayer/bicycle-rules.mjs'
 const clamp=T.MathUtils.clamp,angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const forward=(s,d)=>({x:s.x+Math.sin(s.yaw)*d,z:s.z-Math.cos(s.yaw)*d})
-export function bikeClear(s,blocked,bikes=[]){
- // Swept wheel, mid-frame and handlebar footprint. Keep generous clearance.
+function bikeContacts(s,blocked,bikes=[]){
+ let n=0
  for(const d of [-.94,-.45,0,.45,.94]){
-  const p=forward(s,d),r=d===0?.40:.24
-  if(blocked(p.x,p.z,r))return false
-  for(const other of bikes){if(other.id===s.id)continue;for(const q of [-.94,0,.94]){const o=forward(other,q);if(Math.hypot(p.x-o.x,p.z-o.z)<r+.27)return false}}
+  const p=forward(s,d),r=d===0?.36:.22
+  if(blocked(p.x,p.z,r))n++
+  for(const other of bikes){if(other.id===s.id)continue;for(const q of [-.94,0,.94]){const o=forward(other,q);if(Math.hypot(p.x-o.x,p.z-o.z)<r+.25)n++}}
  }
- return true
+ return n
 }
+export const bikeClear=(s,blocked,bikes=[])=>bikeContacts(s,blocked,bikes)===0
 export function stepBicycle(s,input,dt,blocked,bikes=[]){
- dt=clamp(dt,0,.04);const gas=clamp(input.gas||0,0,1),brake=clamp(input.brake||0,0,1),steer=clamp(input.steer||0,-1,1)
- const old={x:s.x,z:s.z,yaw:s.yaw}
- s.steer+=(steer-s.steer)*(1-Math.exp(-8*dt))
- s.speed=clamp(s.speed+(gas*3.65-brake*8.5-(gas?.16:.48)*s.speed)*dt,0,BICYCLE_MAX_SPEED)
- // A parked bike may turn gently before moving; no artificial reverse boost.
- s.yaw+=s.steer*(.64+1.24*Math.min(s.speed/3,1))*(gas||s.speed>.03?1:0)*dt
- s.x+=Math.sin(s.yaw)*s.speed*dt;s.z-=Math.cos(s.yaw)*s.speed*dt
- if(!bikeClear(s,blocked,bikes)){Object.assign(s,old);s.speed=0}
+ dt=clamp(dt,0,.04)
+ const gas=clamp(input.gas||0,0,1),reverse=clamp(input.reverse??input.brake??0,0,1),steer=clamp(input.steer||0,-1,1),boost=!!input.boost
+ const old={x:s.x,z:s.z,yaw:s.yaw},c=bikeContacts(s,blocked,bikes)
+ // Jump is edge-triggered: a held button cannot keep the bicycle airborne.
+ s.height=s.height||0;s.vy=s.vy||0
+ if(input.jump&&!s.jumpHeld&&s.height<.001&&Math.abs(s.speed)>.25)s.vy=3.9
+ s.jumpHeld=!!input.jump
+ if(s.height>0||s.vy>0){s.vy-=dt*12;s.height=Math.max(0,s.height+s.vy*dt);if(!s.height)s.vy=0}
+ s.steer+=(steer-s.steer)*(1-Math.exp(-12*dt))
+ const target=gas>0?(boost?BICYCLE_MAX_SPEED:6.4)*gas:reverse>0?-BICYCLE_REVERSE_SPEED*reverse:0
+ const acceleration=gas>0?(boost?8.6:5.2):reverse>0?7.2:3.7
+ s.speed+=clamp(target-s.speed,-acceleration*dt,acceleration*dt)
+ // Turning while stopped lets the rider recover from a nose-first wall impact.
+ const direction=s.speed<-.08?-1:1
+ s.yaw+=s.steer*(.78+1.18*Math.min(Math.abs(s.speed)/3,1))*direction*dt
+ const yaw=s.yaw,x=old.x+Math.sin(yaw)*s.speed*dt,z=old.z-Math.cos(yaw)*s.speed*dt
+ // Try a full movement, tangential slide, then steering in place. On a
+ // temporarily overlapping spawn/peer, prefer motions that reduce contacts;
+ // never trap the rider merely because the old pose was already overlapping.
+ const options=[{x,z,yaw},{x,z:old.z,yaw},{x:old.x,z,yaw},{...old,yaw}]
+ let best=null
+ for(const choice of options){const hits=bikeContacts({...s,...choice},blocked,bikes);if(hits<=c&&(!c||hits<c||Math.abs(s.speed)>.01)){best=choice;break}}
+ if(!best&&c){const turn={...old,yaw};if(bikeContacts({...s,...turn},blocked,bikes)<=c)best=turn}
+ if(best){Object.assign(s,best);if(best.x===old.x&&best.z===old.z)s.speed*=Math.max(0,1-12*dt)}
+ else{Object.assign(s,old);s.speed=0}
  return s
 }
 export function safeBikeExit(b,blocked,bikes=[]){
@@ -78,11 +96,11 @@ function createBikeModel(scene,color){
   for(const [m,list] of by){if(list.length<2)continue;const geos=list.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix)});const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());if(!g)continue;for(const o of list)group.remove(o);const model=new T.Mesh(g,m);model.castShadow=model.receiveShadow=true;group.add(model)}
  }
  batch(body);let spin=0,pedal=0
- return {root,update(s,dt){root.position.set(s.x,0,s.z);root.rotation.y=-s.yaw;const roll=-s.steer*Math.min(s.speed/4,1)*.16;body.rotation.z+=(roll-body.rotation.z)*(1-Math.exp(-9*dt));frontGroup.rotation.y=-s.steer*.35;spin-=s.speed*dt/.4;fw.rotation.x=rw.rotation.x=spin;pedal-=s.speed*dt*2.3;crankAxle.rotation.x=pedal}}
+ return {root,update(s,dt){root.position.set(s.x,s.height||0,s.z);root.rotation.y=-s.yaw;const roll=-s.steer*Math.min(Math.abs(s.speed)/4,1)*.16;body.rotation.z+=(roll-body.rotation.z)*(1-Math.exp(-9*dt));frontGroup.rotation.y=-s.steer*.35;spin-=s.speed*dt/.4;fw.rotation.x=rw.rotation.x=spin;pedal-=s.speed*dt*2.3;crankAxle.rotation.x=pedal}}
 }
 export function createCampusBicycles({scene,player,blocked,network,notice,clearKeys,eye,render}){
  const models=new Map(BICYCLE_SPAWNS.map(b=>[b.id,createBikeModel(scene,b.color)]))
- let bikes=freshBikes(),remote=false,mount=null,pending=null,clock=0,lastSent='',sentAt=0,suppressed=null
+ let bikes=freshBikes(),remote=false,mount=null,pending=null,clock=0,lastSent='',sentAt=0,suppressed=null,seq=0,lastAck=0
  const displayed=new Map(bikes.map(b=>[b.id,{...b}]))
  for(const b of bikes)models.get(b.id).update(b,0)
  const self=()=>remote?network()?.selfId:'local'
@@ -91,29 +109,34 @@ export function createCampusBicycles({scene,player,blocked,network,notice,clearK
  const setPlayer=(b,role,look=false)=>{const p=bikeSeat(b,role);Object.assign(player,{x:p.x,z:p.z,ground:p.y,jump:0,dy:0,sway:0});if(!look){player.yaw=p.yaw;player.pitch=.02}}
  function endAt(pos){mount=null;pending=null;Object.assign(player,{x:pos.x,z:pos.z,yaw:pos.yaw,pitch:0,ground:0,jump:0,dy:0,sway:0});clearKeys();eye(0,0);render()}
  function clearMount(reset=false){const b=current();if(b){const pos=safeBikeExit(b,blocked,bikes)||bikeDismount(b);if(remote){suppressed=b.id;network()?.sendBicycle({type:'bike-leave',id:b.id,pos})}else{b.driver=null;b.passenger=null;b.speed=0}endAt(pos)}else {mount=null;pending=null}if(reset){remote=false;bikes=freshBikes();suppressed=null;displayed.clear()} }
- function apply(b){if(!b||!bikes.some(x=>x.id===b.id))return;const i=bikes.findIndex(x=>x.id===b.id),previous=bikes[i],role=bikeRole(b,self());if(b.rev<previous.rev)return
-  // Driver predicts smoothly. Ignore small, older echoes, but honor corrections or occupancy.
-  const ownDriving=mount?.id===b.id&&role==='driver'&&previous.driver===self()&&Math.hypot(previous.x-b.x,previous.z-b.z)<1.25
-  bikes[i]=ownDriving?{...b,x:previous.x,z:previous.z,yaw:previous.yaw,speed:previous.speed,steer:previous.steer}:b
+ function apply(b,rejectedSeq){if(!b||!bikes.some(x=>x.id===b.id))return;const i=bikes.findIndex(x=>x.id===b.id),previous=bikes[i],role=bikeRole(b,self());if(b.rev<previous.rev)return
+  // Successful echoes acknowledge a prior predicted pose; never replay that
+  // stale position onto the local rider. Only an explicit server rejection
+  // rolls a driver back, otherwise normal latency caused repeated snapbacks.
+  const ownDriving=mount?.id===b.id&&role==='driver'&&previous.driver===self()
+  const rejected=rejectedSeq!==undefined&&rejectedSeq!==null&&rejectedSeq>lastAck
+  if(ownDriving&&rejected){bikes[i]={...b,vy:0,jumpHeld:previous.jumpHeld};lastAck=b.seq||0}
+  else if(ownDriving){lastAck=Math.max(lastAck,b.seq||0);bikes[i]={...b,x:previous.x,z:previous.z,yaw:previous.yaw,speed:previous.speed,steer:previous.steer,height:previous.height,vy:previous.vy,jumpHeld:previous.jumpHeld}}
+  else {bikes[i]={...b};if(role==='driver'){seq=b.seq||0;lastAck=seq;lastSent='';sentAt=0}}
   if(!role&&suppressed===b.id)suppressed=null
   if(role&&suppressed===b.id)return
-  if(role){const first=!mount||mount.id!==b.id,changed=mount&&mount.role!==role;mount={id:b.id,role};pending=null;if(changed){notice('أنت السائق الآن · تحرّك بالجويستك أو WASD');clearKeys()}if(first){displayed.set(b.id,{...bikes[i]});setPlayer(bikes[i],role);clearKeys();notice(role==='driver'?'ركبت البايسكل · تحرّك بالجويستك أو WASD، واضغط E للنزول':'ركبت خلف صديقك · E للنزول');eye(0,0);render()}}
+  if(role){const first=!mount||mount.id!==b.id,changed=mount&&mount.role!==role;mount={id:b.id,role};pending=null;if(changed){notice('أنت السائق الآن · تحرّك بالجويستك أو WASD');clearKeys()}if(first){displayed.set(b.id,{...bikes[i]});setPlayer(bikes[i],role);clearKeys();notice(role==='driver'?'ركبت البايسكل · W/S أمام/خلف، Shift سرعة، Space قفز، E نزول':'ركبت خلف صديقك · E للنزول');eye(0,0);render()}}
   else if(mount?.id===b.id){const pos=safeBikeExit(b,blocked,bikes)||bikeDismount(b);endAt(pos);notice('نزلت من البايسكل')}
  }
  function receive(m){
   if(m.type==='bike-reset'){if(mount)clearMount(true);else {remote=false;bikes=freshBikes();pending=null;suppressed=null;displayed.clear()};return}
   if(m.type==='bike-welcome'){if(mount)clearMount(true);remote=Array.isArray(m.bikes);if(remote)bikes=m.bikes.map(b=>({...b}));displayed.clear();return}
-  if(m.type==='bike-state'){if(remote)apply(m.bike);return}
+  if(m.type==='bike-state'){if(remote)apply(m.bike,m.rejectedSeq);return}
   if(m.type==='bike-denied'){pending=null;notice(m.message||'المقعد غير متاح')}
  }
  function interaction(){if(mount&&pending&&clock-pending.at<1800)return {kind:'bike-pending',label:'جاري النزول…'};if(mount)return {kind:'bike-exit',label:'🚲 انزل من البايسكل'};if(pending&&clock-pending.at<2500)return {kind:'bike-pending',label:'جاري حجز المقعد…'}
-  const p={...player,y:0,zone:-1},candidates=bikes.filter(b=>bikeNear(p,b)&&(!b.driver||remote&&!b.passenger&&b.speed<1.2)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));const b=candidates[0];if(!b)return null
+  const p={...player,y:0,zone:-1},candidates=bikes.filter(b=>bikeNear(p,b)&&(!b.driver||remote&&!b.passenger&&Math.abs(b.speed)<1.2&&(b.height||0)<.03)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z));const b=candidates[0];if(!b)return null
   return {kind:'bike-mount',id:b.id,label:b.driver?'🚲 اركب خلف السائق':'🚲 اركب البايسكل'}
  }
- function use(action){if(action.kind==='bike-pending')return;if(action.kind==='bike-exit'){const b=current();if(!b)return;const pos=safeBikeExit(b,blocked,bikes);if(!pos){notice('توقف بمكان مفتوح حتى تنزل');return}if(remote){network()?.sendBicycle({type:'bike-leave',id:b.id,pos});pending={at:clock};}else{b.driver=null;b.speed=0;endAt(pos)}return}
+ function use(action){if(action.kind==='bike-pending')return;if(action.kind==='bike-exit'){const b=current();if(!b)return;if((b.height||0)>.05){notice('انتظر الهبوط حتى تنزل');return}const pos=safeBikeExit(b,blocked,bikes);if(!pos){notice('توقف بمكان مفتوح حتى تنزل');return}if(remote){network()?.sendBicycle({type:'bike-leave',id:b.id,pos});pending={at:clock};}else{b.driver=null;b.speed=0;endAt(pos)}return}
   const b=bikes.find(b=>b.id===action.id);if(!b)return;if(remote){suppressed=null;if(network()?.sendBicycle({type:'bike-mount',id:b.id}))pending={at:clock};else notice('الاتصال غير متاح');return}
   if(network()?.connected){notice('هذه النسخة من الخادم لا تدعم البايسكلات المشتركة بعد؛ جرّب فردي');return}
-  b.driver='local';mount={id:b.id,role:'driver'};setPlayer(b,'driver');clearKeys();eye(0,0);notice('ركبت البايسكل · حرّك الجويستك أو WASD، واضغط E للنزول')
+  b.driver='local';b.height=b.vy=0;mount={id:b.id,role:'driver'};setPlayer(b,'driver');clearKeys();eye(0,0);notice('ركبت البايسكل · W/S أمام/خلف، Shift سرعة، Space قفز، E نزول')
  }
  function walk(dt,input){if(!mount)return false;const b=current(),role=ownRole();if(!b||!role){clearMount();return false}
   if(role==='driver'){const old=b.yaw;stepBicycle(b,input,dt,blocked,bikes);const look=clamp(angle(old,player.yaw),-1.25,1.25);setPlayer(b,role,true);player.yaw=b.yaw+look;player.pitch=clamp(input.pitch??player.pitch,-.85,.85)}
@@ -123,15 +146,23 @@ export function createCampusBicycles({scene,player,blocked,network,notice,clearK
  function frame(dt,now){clock=now
   for(const b of bikes){const model=models.get(b.id);let v=displayed.get(b.id)
    if(!v||bikeRole(b,self())==='driver'||Math.hypot(v.x-b.x,v.z-b.z)>6)v={...b}
-   else{const k=1-Math.exp(-12*dt);v={...b,x:v.x+(b.x-v.x)*k,z:v.z+(b.z-v.z)*k,yaw:v.yaw+angle(v.yaw,b.yaw)*k}}
+   else{const k=1-Math.exp(-12*dt);v={...b,x:v.x+(b.x-v.x)*k,z:v.z+(b.z-v.z)*k,height:(v.height||0)+((b.height||0)-(v.height||0))*k,yaw:v.yaw+angle(v.yaw,b.yaw)*k}}
    displayed.set(b.id,v);model?.update(v,dt)
   }
   const b=current();if(remote&&mount?.role==='driver'&&b&&now-sentAt>=200){
-   const pos={type:'bike-move',id:b.id,x:Math.round(b.x*100)/100,z:Math.round(b.z*100)/100,yaw:b.yaw,speed:b.speed,steer:b.steer},s=JSON.stringify(pos);if(s!==lastSent&&network()?.sendBicycle(pos)){sentAt=now;lastSent=s}
+   const pos={type:'bike-move',id:b.id,x:Math.round(b.x*100)/100,z:Math.round(b.z*100)/100,yaw:b.yaw,speed:b.speed,steer:b.steer,height:b.height||0},s=JSON.stringify(pos);if(s!==lastSent&&network()?.sendBicycle({...pos,seq:++seq})){sentAt=now;lastSent=s}
   }
  }
  function peerPose(id){for(const b of bikes){const role=bikeRole(b,id);if(role)return {...bikeSeat(displayed.get(b.id)||b,role),riding:role,speed:b.speed}}return null}
- function stop(){const b=current();if(!b||ownRole()!=='driver')return;b.speed=0;b.steer=0;if(remote)network()?.sendBicycle({type:'bike-move',id:b.id,x:b.x,z:b.z,yaw:b.yaw,speed:0,steer:0})}
+ function stop(){const b=current();if(!b||ownRole()!=='driver')return;b.speed=0;b.steer=0;b.height=0;b.vy=0;lastSent=''
+  if(remote){
+   const id=b.id,driver=self()
+   // Opening a menu pauses animation; send a final stationary pose after
+   // the server throttle window even when requestAnimationFrame is frozen.
+   setTimeout(()=>{const stopped=current();if(!remote||self()!==driver||stopped?.id!==id||ownRole()!=='driver'||Math.abs(stopped.speed)>.01)return
+    network()?.sendBicycle({type:'bike-move',id,x:stopped.x,z:stopped.z,yaw:stopped.yaw,speed:0,steer:0,height:stopped.height||0,seq:++seq})},220)
+  }
+ }
  function walkCollision(x,z,r=.264){for(const b of bikes)for(const d of [-.94,0,.94]){const p=forward(b,d);if(Math.hypot(x-p.x,z-p.z)<r+.24)return true}return false}
  return {interaction,use,walk,frame,receive,clearMount,stop,peerPose,walkCollision,get riding(){return !!mount},get role(){return mount?.role||null},get seatGround(){return mount?.id?bikeSeat(current(),ownRole()).y:0},get speed(){return current()?.speed||0},get states(){return bikes},get remote(){return remote}}
 }
